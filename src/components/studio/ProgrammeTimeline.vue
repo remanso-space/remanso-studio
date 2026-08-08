@@ -6,6 +6,7 @@ import { projectChapterToTimeline, speechDurationSec } from "../../modules/studi
 import type { Session, SlotKind } from "../../modules/studio/edl.types"
 import {
   addSlot,
+  effectiveLengthSec,
   newSlot,
   programmeDurationSec,
   removeSlot,
@@ -45,16 +46,28 @@ interface SlotBlock {
   lengthSec: number
 }
 
-const slotBlocks = computed<SlotBlock[]>(() =>
-  props.session.musicSlots
-    .map((slot) => {
-      const atSec = resolveAnchorSec(props.session, slot)
-      return atSec === null
-        ? null
-        : { id: slot.id, kind: slot.kind, atSec, lengthSec: slot.lengthSec }
-    })
-    .filter((s): s is SlotBlock => s !== null),
-)
+const blocksOfKind = (bed: boolean) =>
+  computed<SlotBlock[]>(() =>
+    props.session.musicSlots
+      .filter((slot) => (slot.kind === "ambient") === bed)
+      .map((slot) => {
+        const atSec = resolveAnchorSec(props.session, slot)
+        return atSec === null
+          ? null
+          : {
+              id: slot.id,
+              kind: slot.kind,
+              atSec,
+              lengthSec: effectiveLengthSec(props.session, slot),
+            }
+      })
+      .filter((s): s is SlotBlock => s !== null),
+  )
+
+const slotBlocks = blocksOfKind(false)
+// A bed spans the whole bar, so it paints behind the rest and is neither draggable nor a hit
+// target — otherwise every click meant to drop a break would land on it instead.
+const bedBlocks = blocksOfKind(true)
 
 const points = computed(() => snapPoints(props.session, props.analyses))
 
@@ -181,6 +194,24 @@ const onRemove = (slotId: string) => emit("edit", removeSlot(props.session, slot
     >
       <div class="speech" :style="{ width: pct(speechEnd) }" />
 
+      <div
+        v-for="b in bedBlocks"
+        :key="b.id"
+        class="slot ambient"
+        :style="{ left: pct(b.atSec), width: blockWidth(b.lengthSec) }"
+        :title="`ambient · ${formatDuration(b.lengthSec) ?? '0:00'}`"
+      >
+        <span class="tag mono">ambient</span>
+        <button
+          class="x"
+          aria-label="Remove ambient"
+          @pointerdown.stop
+          @click.stop="onRemove(b.id)"
+        >
+          ×
+        </button>
+      </div>
+
       <span v-for="(left, i) in gridPct" :key="'g' + i" class="grid" :style="{ left }" />
 
       <span
@@ -305,6 +336,21 @@ const onRemove = (slotId: string) => emit("edit", removeSlot(props.session, slot
 .slot.intro,
 .slot.outro {
   background: var(--hw-leaf);
+}
+/* Washed out and behind everything: the bed is context, not a marker to aim at. Only its ×
+   takes the pointer, so a click anywhere else on the bar still drops a break. */
+.slot.ambient {
+  top: 0;
+  bottom: 0;
+  /* Washed through the background, not `opacity` — an opacity here would fade the × with it. */
+  background: color-mix(in oklch, var(--hw-leaf) 22%, transparent);
+  color: var(--hw-ink-soft);
+  border-radius: 0;
+  cursor: default;
+  pointer-events: none;
+}
+.slot.ambient .x {
+  pointer-events: auto;
 }
 /* The label gives way, not the ×: at 24 px wide a nowrap "BREAK" took the whole block and
    pushed the × out of sight, leaving a slot that could not be removed from the bar at all. */

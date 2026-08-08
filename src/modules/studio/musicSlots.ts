@@ -27,12 +27,15 @@ interface SlotDefaults {
 
 /**
  * An intro opens over the first words, so it is loud and unducked; a break lands under speech
- * that keeps going, so it is quiet and ducked; an outro plays out after the last word.
+ * that keeps going, so it is quiet and ducked; an outro plays out after the last word. An
+ * ambient bed runs under everything, so it is quieter still, ducked, and its length is derived
+ * rather than stored — the 0 here is the marker for that.
  */
 export const SLOT_DEFAULTS: Record<SlotKind, SlotDefaults> = {
   intro: { anchor: { kind: "absolute", atSec: 0 }, lengthSec: 8, gainDb: -6, duck: false },
   break: { anchor: { kind: "chapter", chapterIndex: 0 }, lengthSec: 4, gainDb: -12, duck: true },
   outro: { anchor: { kind: "speech-end" }, lengthSec: 10, gainDb: -6, duck: false },
+  ambient: { anchor: { kind: "absolute", atSec: 0 }, lengthSec: 0, gainDb: -20, duck: true },
 }
 
 export const newSlot = (kind: SlotKind, id: string): MusicSlot => ({
@@ -83,8 +86,33 @@ export const resolveAnchorSec = (session: Session, slot: MusicSlot): number | nu
   }
 }
 
+/**
+ * Where the programme ends for everything that is not a bed: the speech, plus any slot running
+ * past it. Measured without the beds themselves, so a bed asking for "the whole thing" has a
+ * length to read instead of chasing its own tail.
+ */
+const bedEndSec = (session: Session): number => {
+  let end = speechDurationSec(session)
+  for (const slot of session.musicSlots) {
+    if (slot.kind === "ambient") continue
+    for (const clip of clipsForSlot(session, slot)) end = Math.max(end, clipEndSec(clip))
+  }
+  return end
+}
+
+/**
+ * A bed is stretched from where it starts to the end of the programme on every read, so it
+ * keeps covering the whole thing through every later trim, break and outro.
+ */
+export const effectiveLengthSec = (session: Session, slot: MusicSlot): number => {
+  if (slot.kind !== "ambient") return slot.lengthSec
+  const atSec = resolveAnchorSec(session, slot)
+  if (atSec === null) return 0
+  return Math.max(0, bedEndSec(session) - atSec)
+}
+
 const playable = (session: Session, slot: MusicSlot): boolean =>
-  !!slot.pick && slot.lengthSec > 0 && resolveAnchorSec(session, slot) !== null
+  !!slot.pick && effectiveLengthSec(session, slot) > 0 && resolveAnchorSec(session, slot) !== null
 
 /**
  * A track shorter than two crossfades cannot be looped without chewing its own fades, so it
@@ -94,11 +122,12 @@ export const clipsForSlot = (session: Session, slot: MusicSlot): Clip[] => {
   if (!playable(session, slot)) return []
   const pick = slot.pick!
   const atSec = resolveAnchorSec(session, slot)!
+  const lengthSec = effectiveLengthSec(session, slot)
 
   const available = Math.max(0, pick.sourceDurationSec - slot.inSec)
   if (available <= 0) return []
 
-  const slotFade = Math.min(SLOT_FADE_SEC, slot.lengthSec / 3)
+  const slotFade = Math.min(SLOT_FADE_SEC, lengthSec / 3)
   const source = { kind: "music", opfsPath: pick.opfsPath, credit: pick.credit } as const
 
   const oneShot = (durationSec: number, index: number, fadeIn: number, fadeOut: number): Clip => ({
@@ -114,8 +143,8 @@ export const clipsForSlot = (session: Session, slot: MusicSlot): Clip[] => {
   })
 
   const loopable = available > LOOP_CROSSFADE_SEC * 2
-  if (available >= slot.lengthSec || !loopable) {
-    const durationSec = Math.min(available, slot.lengthSec)
+  if (available >= lengthSec || !loopable) {
+    const durationSec = Math.min(available, lengthSec)
     return [oneShot(durationSec, 0, slotFade, slotFade)]
   }
 
@@ -125,7 +154,7 @@ export const clipsForSlot = (session: Session, slot: MusicSlot): Clip[] => {
   const stride = available - LOOP_CROSSFADE_SEC
   for (let index = 0; index < MAX_SEGMENTS; index += 1) {
     const startsAt = index * stride
-    const remaining = slot.lengthSec - startsAt
+    const remaining = lengthSec - startsAt
     if (remaining <= 0) break
 
     const last = remaining <= available

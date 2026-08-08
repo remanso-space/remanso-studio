@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import type { TakeAnalysis } from "../../modules/studio/analyzeTake"
 import { speechDurationSec } from "../../modules/studio/edl"
@@ -9,6 +9,7 @@ import {
   addSlot,
   applySpeechBreaks,
   clipsForSlot,
+  effectiveLengthSec,
   fillSlot,
   newSlot,
   programmeDurationSec,
@@ -117,7 +118,11 @@ const slotWhere = (slot: MusicSlot): string => {
   }
   const parts = clipsForSlot(props.session, slot)
   const looped = parts.length > 1 ? ` · looped ×${parts.length}` : ""
-  return `${formatDuration(atSec) ?? "0:00"} · ${slot.lengthSec}s${looped}`
+  const lengthSec = Math.round(effectiveLengthSec(props.session, slot))
+  if (slot.kind === "ambient") {
+    return `under the whole programme · ${formatDuration(lengthSec) ?? "0:00"}${looped}`
+  }
+  return `${formatDuration(atSec) ?? "0:00"} · ${lengthSec}s${looped}`
 }
 
 const pickerFor = ref<string | null>(null)
@@ -139,6 +144,10 @@ const stopPreview = () => {
   preview = null
   previewId.value = null
 }
+
+// The only control that stops a preview is the button on its own row, so the preview must not
+// outlive that row: closing the picker or searching again unmounts it.
+watch([pickerFor, results], stopPreview)
 
 const togglePreview = (result: MusicResult) => {
   if (previewId.value === result.id) {
@@ -198,6 +207,8 @@ const tierLabel = computed(
 )
 
 const hasSpeech = computed(() => speechDurationSec(props.session) > 0)
+// Two beds would only fight each other under the same speech.
+const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
 </script>
 
 <template>
@@ -219,6 +230,15 @@ const hasSpeech = computed(() => speechDurationSec(props.session) > 0)
       <button class="btn" data-test="add-outro" :disabled="!hasSpeech" @click="add('outro')">
         Add outro
       </button>
+      <button
+        class="btn"
+        data-test="add-ambient"
+        :disabled="!hasSpeech || hasBed"
+        title="A bed running from the start to the end of the programme"
+        @click="add('ambient')"
+      >
+        Add ambient
+      </button>
     </div>
 
     <ul v-if="slots.length" class="list">
@@ -226,26 +246,30 @@ const hasSpeech = computed(() => speechDurationSec(props.session) > 0)
         <div class="row">
           <span class="kind mono">{{ slot.kind }}</span>
 
-          <select
-            class="picker"
-            :value="anchorValue(slot)"
-            aria-label="Anchor"
-            @change="setAnchor(slot, ($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="p in places" :key="p.value" :value="p.value">{{ p.label }}</option>
-          </select>
+          <!-- A bed has nowhere else to go and no length of its own: it runs start to end. -->
+          <template v-if="slot.kind !== 'ambient'">
+            <select
+              class="picker"
+              :value="anchorValue(slot)"
+              aria-label="Anchor"
+              @change="setAnchor(slot, ($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="p in places" :key="p.value" :value="p.value">{{ p.label }}</option>
+            </select>
 
-          <label class="lbl mono">
-            length
-            <input
-              class="num"
-              type="number"
-              min="1"
-              max="600"
-              :value="slot.lengthSec"
-              @change="setLength(slot, ($event.target as HTMLInputElement).value)"
-            />
-          </label>
+            <label class="lbl mono">
+              length
+              <input
+                class="num"
+                type="number"
+                min="1"
+                max="600"
+                :value="slot.lengthSec"
+                @change="setLength(slot, ($event.target as HTMLInputElement).value)"
+              />
+            </label>
+          </template>
+          <span v-else class="lbl mono">start to end</span>
 
           <label class="lbl mono">
             gain
@@ -343,7 +367,7 @@ const hasSpeech = computed(() => speechDurationSec(props.session) > 0)
     </ul>
     <p v-else class="empty mono">
       No music yet — an intro opens over the first words, a break lands on a chapter, an outro plays
-      out after the last one.
+      out after the last one, an ambient bed runs under all of it.
     </p>
   </div>
 </template>

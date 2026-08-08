@@ -5,7 +5,7 @@
 /** The whole capture pipeline is pinned to 48 kHz. */
 export const SESSION_SAMPLE_RATE = 48_000
 
-export type SlotKind = "intro" | "break" | "outro"
+export type SlotKind = "intro" | "break" | "outro" | "ambient"
 
 /** CC0 asks for no attribution, but the credit is kept so the panel can show what was picked. */
 export interface MusicCredit {
@@ -35,6 +35,7 @@ export interface MusicSlot {
   id: string
   kind: SlotKind
   anchor: SlotAnchor
+  /** Ignored on an `ambient` slot, whose length is derived — see `effectiveLengthSec`. */
   lengthSec: number
   /** Into the picked source — where in the track the slot starts playing. */
   inSec: number

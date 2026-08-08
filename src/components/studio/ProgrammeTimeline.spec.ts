@@ -27,6 +27,18 @@ const analysis: TakeAnalysis = {
   lufs: -18,
 }
 
+const pick = {
+  opfsPath: "cues/pad.mp3",
+  sourceDurationSec: 60,
+  credit: {
+    title: "Pad",
+    creator: "someone",
+    license: "cc0" as const,
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    sourceUrl: "https://freesound.org/pad",
+  },
+}
+
 const session = (): Session => addTake(newSession("s", "Episode"), take, "c1")
 
 beforeAll(() => {
@@ -92,6 +104,22 @@ describe("ProgrammeTimeline", () => {
     await wrapper.vm.$nextTick()
 
     expect(lastEdit(wrapper).musicSlots[0].anchor).toEqual({ kind: "absolute", atSec: 18 })
+  })
+
+  it("paints an ambient bed across the bar without swallowing the clicks on it", async () => {
+    const bed = { ...newSlot("ambient", "a1"), pick }
+    const wrapper = mountBar(addSlot(session(), bed))
+
+    expect(wrapper.find(".slot.ambient").exists()).toBe(true)
+
+    // The bed covers the whole bar, so a click landing "on" it must still drop a break.
+    fire(wrapper, "pointerdown", 150)
+    fire(wrapper, "pointerup", 150)
+    await wrapper.vm.$nextTick()
+
+    const slots = lastEdit(wrapper).musicSlots
+    expect(slots).toHaveLength(2)
+    expect(slots[1].kind).toBe("break")
   })
 
   it("does not add a break when a drag ends on open track", async () => {

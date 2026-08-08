@@ -1,5 +1,5 @@
 import { mount } from "@vue/test-utils"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { TakeAnalysis } from "../../modules/studio/analyzeTake"
 import { addChapter, addTake, newSession } from "../../modules/studio/edl"
@@ -49,11 +49,42 @@ const result = {
   },
 }
 
+const otherResult = { ...result, id: "def", title: "Drone", audioUrl: "https://cdn/2.mp3" }
+
 const pick: MusicPick = {
   opfsPath: "cues/abc.mp3",
   sourceDurationSec: 30,
   credit: result.credit,
 }
+
+// jsdom's HTMLMediaElement.play() throws "Not implemented", so the preview element is faked
+// to the surface the panel uses.
+class FakeAudio {
+  static made: FakeAudio[] = []
+  paused = true
+  volume = 1
+  onended: (() => void) | null = null
+  onerror: (() => void) | null = null
+  src: string
+  constructor(src: string) {
+    this.src = src
+    FakeAudio.made.push(this)
+  }
+  play() {
+    this.paused = false
+    return Promise.resolve()
+  }
+  pause() {
+    this.paused = true
+  }
+}
+
+const playing = () => FakeAudio.made.filter((a) => !a.paused)
+
+beforeEach(() => {
+  FakeAudio.made = []
+  vi.stubGlobal("Audio", FakeAudio)
+})
 
 const session = (): Session => addTake(newSession("s", "Episode"), take, "c1")
 
@@ -170,6 +201,57 @@ describe("MusicSlotPanel", () => {
     const slot = newSlot("intro", "m1")
     const filled = fillSlot(addSlot(session(), slot), slot.id, pick)
     expect(mountPanel(filled).find(".tier").text()).toContain("music-heavy")
+  })
+
+  // A preview outliving the button that stops it leaves a track playing with no way out.
+  describe("preview", () => {
+    const previewing = async (results = [result]) => {
+      searchMusic.mockResolvedValue({ ok: true, results })
+      const slot = newSlot("break", "m1")
+      const w = mountPanel(addSlot(session(), slot))
+      await w.find(`[data-test="find-${slot.id}"]`).trigger("click")
+      await w.find(".chip").trigger("click")
+      await w.vm.$nextTick()
+      await w.findAll(".result button")[0].trigger("click")
+      expect(playing().length).toBe(1)
+      return { w, slot }
+    }
+
+    it("stops when the picker is closed again", async () => {
+      const { w, slot } = await previewing()
+      await w.find(`[data-test="find-${slot.id}"]`).trigger("click")
+      expect(playing()).toEqual([])
+    })
+
+    it("stops when a new search replaces the results", async () => {
+      const { w } = await previewing()
+      searchMusic.mockResolvedValue({ ok: true, results: [otherResult] })
+      await w.findAll(".chip")[1].trigger("click")
+      await w.vm.$nextTick()
+      expect(playing()).toEqual([])
+    })
+
+    it("stops when the slot it belongs to is removed", async () => {
+      const { w } = await previewing()
+      await w.find(".btn.danger").trigger("click")
+      expect(playing()).toEqual([])
+    })
+
+    it("stops when a track is picked", async () => {
+      fetchToOpfs.mockResolvedValue(pick)
+      const { w } = await previewing()
+      await w.findAll(".result button").at(-1)!.trigger("click")
+      await w.vm.$nextTick()
+      expect(playing()).toEqual([])
+    })
+
+    it("leaves only the newest preview playing when another is started", async () => {
+      const { w } = await previewing([result, otherResult])
+      await w.findAll(".result")[1].findAll("button")[0].trigger("click")
+      await w.vm.$nextTick()
+      expect(playing().length).toBe(1)
+      expect(playing()[0].src).toBe(otherResult.audioUrl)
+    })
   })
 
   it("removes a slot", async () => {

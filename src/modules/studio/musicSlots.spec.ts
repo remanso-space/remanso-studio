@@ -19,6 +19,7 @@ import {
   fillSlot,
   hasMusic,
   musicPathsInUse,
+  effectiveLengthSec,
   newSlot,
   programmeDurationSec,
   removeSlot,
@@ -51,7 +52,7 @@ const pick = (sourceDurationSec: number, over: Partial<MusicPick["credit"]> = {}
 
 /** A 60 s programme with one filled slot of the given kind. */
 const withSlot = (
-  kind: "intro" | "break" | "outro",
+  kind: "intro" | "break" | "outro" | "ambient",
   sourceSec: number,
   patch: Partial<{ lengthSec: number }> = {},
 ): { session: Session; slotId: string } => {
@@ -262,6 +263,80 @@ describe("the projected cue track", () => {
     let s = addSlot(session, second)
     s = fillSlot(s, second.id, pick(30))
     expect([...musicPathsInUse(s)]).toEqual(["cues/pad.mp3"])
+  })
+})
+
+describe("an ambient bed (start to end)", () => {
+  it("starts at the top of the programme, ducked and quieter than a break", () => {
+    expect(SLOT_DEFAULTS.ambient.anchor).toEqual({ kind: "absolute", atSec: 0 })
+    expect(SLOT_DEFAULTS.ambient.duck).toBe(true)
+    expect(SLOT_DEFAULTS.ambient.gainDb).toBeLessThan(SLOT_DEFAULTS.break.gainDb)
+    // Derived, never stored: nothing to keep in sync with the cut.
+    expect(SLOT_DEFAULTS.ambient.lengthSec).toBe(0)
+  })
+
+  it("spans the speech when nothing else plays", () => {
+    const { session } = withSlot("ambient", 90)
+    expect(effectiveLengthSec(session, session.musicSlots[0])).toBe(60)
+
+    const clips = clipsForSlot(session, session.musicSlots[0])
+    expect(clips.length).toBe(1)
+    expect(clips[0].atSec).toBe(0)
+    expect(clipDurationSec(clips[0])).toBe(60)
+    expect(clips[0].duck).toBe("under-speech")
+  })
+
+  it("stretches over an outro running past the last word", () => {
+    const { session } = withSlot("ambient", 90)
+    const outro = newSlot("outro", "m2")
+    let s = addSlot(session, outro)
+    s = fillSlot(s, outro.id, pick(30))
+
+    expect(effectiveLengthSec(s, s.musicSlots[0])).toBe(70) // 60 s of speech + a 10 s outro
+    expect(programmeDurationSec(s)).toBe(70) // and the bed adds nothing of its own
+  })
+
+  it("follows the gap a pausing break opens", () => {
+    let s = withSlot("ambient", 90).session
+    const brk = newSlot("break", "m2")
+    s = addSlot(s, brk)
+    s = fillSlot(s, brk.id, pick(30))
+    s = addChapter(s, { takeId: "t1", atTakeSec: 20 })
+    s = updateSlot(s, brk.id, {
+      lengthSec: 4,
+      anchor: { kind: "chapter", chapterIndex: 0 },
+      pauseSpeech: true,
+    })
+
+    const eff = applySpeechBreaks(s)
+    expect(effectiveLengthSec(eff, eff.musicSlots[0])).toBeCloseTo(64, 6)
+  })
+
+  it("loops a short track across the whole programme", () => {
+    const { session } = withSlot("ambient", 10)
+    const clips = clipsForSlot(session, session.musicSlots[0])
+    expect(clips.length).toBeGreaterThan(1)
+    expect(clips[0].atSec).toBe(0)
+    expect(clipEndSec(clips[clips.length - 1])).toBeCloseTo(60, 6)
+  })
+
+  it("plays without a length ever being typed, and measures itself against no other bed", () => {
+    const { session } = withSlot("ambient", 90)
+    expect(session.musicSlots[0].lengthSec).toBe(0)
+    expect(hasMusic(session)).toBe(true)
+
+    // A second bed must not read the first one's clips — that would be a loop.
+    const second = newSlot("ambient", "m2")
+    let s = addSlot(session, second)
+    s = fillSlot(s, second.id, pick(90))
+    expect(effectiveLengthSec(s, s.musicSlots[1])).toBe(60)
+  })
+
+  it("plays nothing over a silent session", () => {
+    let s = addSlot(newSession("s", "e"), newSlot("ambient", "m1"))
+    s = fillSlot(s, "m1", pick(90))
+    expect(effectiveLengthSec(s, s.musicSlots[0])).toBe(0)
+    expect(clipsForSlot(s, s.musicSlots[0])).toEqual([])
   })
 })
 
