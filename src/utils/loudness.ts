@@ -7,8 +7,12 @@
  * a master against a broadcast spec.
  */
 
-/** Apple Podcasts' integrated target. Spotify normalises to -14 on its own. */
-export const TARGET_LUFS = -16
+/**
+ * The programme renders mono, and a player fans a mono file to both channels — worth about
+ * 3 dB of perceived level. So the target sits 3 dB under the -16 quoted for stereo, or the
+ * episode lands where a -13 LUFS stereo one would. Spotify normalises to -14 on its own.
+ */
+export const TARGET_LUFS = -19
 
 /**
  * BS.1770's absolute gate. The spec puts it at -70 LUFS, but a browser capture has a higher
@@ -163,6 +167,26 @@ export const createLoudnessEstimator = (sampleRate: number): LoudnessEstimator =
       return gated.length ? meanLoudness(gated) : meanLoudness(kept)
     },
   }
+}
+
+/** The window BS.1770 gates on. 400 ms is the spec's momentary block. */
+const LOUDNESS_WINDOW_SEC = 0.4
+
+/**
+ * Integrated loudness over a buffer already in memory, gated the same way the live estimator
+ * gates. Null when nothing in the buffer passed the silence gate.
+ */
+export const measureLufs = (
+  samples: Float32Array,
+  sampleRate: number,
+  windowSec = LOUDNESS_WINDOW_SEC,
+): number | null => {
+  const estimator = createLoudnessEstimator(sampleRate)
+  const window = Math.max(1, Math.round(windowSec * sampleRate))
+  for (let start = 0; start < samples.length; start += window) {
+    estimator.push(samples.subarray(start, Math.min(start + window, samples.length)))
+  }
+  return estimator.lufs()
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))

@@ -111,13 +111,13 @@ describe("createLimiter", () => {
 })
 
 describe("renderProgramme", () => {
-  it("normalises a quiet take up to the -16 LUFS target", () => {
+  it("normalises a quiet take up to the -19 LUFS target", () => {
     const input = tone(1000, 0.05, 3) // ~ -30 LUFS
     const result = renderProgramme(input, SR, DEFAULT_CHAIN)
 
     expect(result.measuredLufs).not.toBeNull()
     expect(result.appliedGainDb).toBeGreaterThan(8)
-    expect(measureLufs(result.samples)!).toBeCloseTo(-16, 0)
+    expect(measureLufs(result.samples)!).toBeCloseTo(-19, 0)
   })
 
   it("turns a hot take down to the target and keeps peaks under the ceiling", () => {
@@ -125,7 +125,7 @@ describe("renderProgramme", () => {
     const result = renderProgramme(input, SR, DEFAULT_CHAIN)
 
     expect(result.appliedGainDb).toBeLessThan(0)
-    expect(measureLufs(result.samples)!).toBeCloseTo(-16, 0)
+    expect(measureLufs(result.samples)!).toBeCloseTo(-19, 0)
     expect(peak(result.samples)).toBeLessThanOrEqual(Math.pow(10, -1 / 20) * 1.0001)
   })
 

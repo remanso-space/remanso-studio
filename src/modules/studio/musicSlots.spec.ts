@@ -138,6 +138,7 @@ describe("clipsForSlot", () => {
       kind: "music",
       opfsPath: "cues/pad.mp3",
       credit: pick(30).credit,
+      sourceLufs: null,
     })
     expect(clips[0].atSec).toBe(0)
     expect(clipDurationSec(clips[0])).toBe(8)

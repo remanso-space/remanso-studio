@@ -182,7 +182,7 @@ describe("MusicSlotPanel", () => {
   it("changes a slot's length through the one write path", async () => {
     const slot = newSlot("intro", "m1")
     const w = mountPanel(addSlot(session(), slot))
-    const input = w.find('input[type="number"]')
+    const input = w.find(`[data-test="length-${slot.id}"]`)
     await input.setValue("14")
 
     expect(lastEdit(w).musicSlots[0].lengthSec).toBe(14)
@@ -260,5 +260,42 @@ describe("MusicSlotPanel", () => {
     await w.find(".btn.danger").trigger("click")
 
     expect(lastEdit(w).musicSlots).toEqual([])
+  })
+
+  // Whether the fader is a distance under the voice or a bare offset changes what the number
+  // means, so the panel has to say which one the user is looking at.
+  describe("the music loudness readout", () => {
+    const withPick = (p: MusicPick) => {
+      const slot = newSlot("ambient", "m1")
+      return mountPanel(fillSlot(addSlot(session(), slot), slot.id, p))
+    }
+
+    it("reads the fader as a distance under the voice on a measured track", () => {
+      const w = withPick({ ...pick, lufs: -24.3 })
+
+      expect(w.find('[data-test="loudness-m1"]').text()).toBe("-24.3 LUFS · matched")
+      expect(w.find('[data-test="gain-m1"]').attributes("min")).toBe("-24")
+      expect(w.text()).toContain("under voice")
+    })
+
+    it("says so and keeps the wider raw range when the track has no measurement", () => {
+      const w = withPick({ ...pick, lufs: null })
+
+      expect(w.find('[data-test="loudness-m1"]').text()).toBe("unmatched · raw dB")
+      expect(w.find('[data-test="gain-m1"]').attributes("min")).toBe("-40")
+    })
+
+    it("treats a pick stored before the measurement as unmatched", () => {
+      const w = withPick(pick)
+
+      expect(w.find('[data-test="loudness-m1"]').text()).toBe("unmatched · raw dB")
+    })
+  })
+
+  it("writes the duck depth onto the chain, where every cue reads it", async () => {
+    const w = mountPanel(addSlot(session(), newSlot("ambient", "m1")))
+    await w.find('[data-test="duck-depth"]').setValue("-6")
+
+    expect(lastEdit(w).chain.duckDepthDb).toBe(-6)
   })
 })

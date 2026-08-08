@@ -1,7 +1,7 @@
 import { dbToAmplitude } from "../../utils/loudness"
-import { duckEnvelope } from "./duck"
+import { DEFAULT_DUCK, duckEnvelope } from "./duck"
 import { clipDurationSec, speechTrack } from "./edl"
-import type { Session } from "./edl.types"
+import type { Clip, Session } from "./edl.types"
 import { applySpeechBreaks, cueClipsFromSlots, hasMusic, programmeDurationSec } from "./musicSlots"
 import { createLimiter, renderProgramme, type RenderResult } from "./renderChain"
 
@@ -86,6 +86,22 @@ export const assembleSpeech = (
   return out
 }
 
+/** Room either way for a track mastered far off the target, without letting a bad measurement run away. */
+const MIN_CUE_GAIN_DB = -48
+const MAX_CUE_GAIN_DB = 12
+
+/**
+ * With the source measured, `gainDb` reads as "this far under the voice" and the offset needed
+ * to get there is arithmetic — so the same slider position lands at the same place on a quiet
+ * ambient piece and a loud mastered one. Without it there is nothing to measure against and the
+ * value stays a raw offset, which is how every session stored before the measurement renders.
+ */
+export const cueGainDb = (clip: Clip, targetLufs: number): number => {
+  if (clip.source.kind !== "music" || clip.source.sourceLufs === null) return clip.gainDb
+  const matched = targetLufs + clip.gainDb - clip.source.sourceLufs
+  return Math.min(MAX_CUE_GAIN_DB, Math.max(MIN_CUE_GAIN_DB, matched))
+}
+
 /**
  * A clip with `duck: "under-speech"` is multiplied by `duckEnv` at its timeline position.
  * Per-clip equal-power fades are what makes a looped slot's seams inaudible: the projection
@@ -108,7 +124,7 @@ export const assembleCues = (
     const src = cuePcm[clip.source.opfsPath]
     if (!src) continue
 
-    const gain = dbToAmplitude(clip.gainDb)
+    const gain = dbToAmplitude(cueGainDb(clip, session.chain.targetLufs))
     const duck = clip.duck === "under-speech" ? duckEnv : null
     mixClipInto(
       out,
@@ -159,7 +175,11 @@ export const renderSession = (
     return { ...rendered, durationSec }
   }
 
-  const duckEnv = duckEnvelope(speech, sampleRate)
+  // Spread over the defaults, an absent `duckDepthDb` would land as an explicit `undefined`
+  // and clobber the default rather than fall through to it.
+  const duckEnv = duckEnvelope(speech, sampleRate, {
+    depthDb: session.chain.duckDepthDb ?? DEFAULT_DUCK.depthDb,
+  })
   const cues = assembleCues(eff, cuePcm, duckEnv, sampleRate)
 
   const mixed = new Float32Array(rendered.samples.length)

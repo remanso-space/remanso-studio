@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { dbToAmplitude, TARGET_LUFS } from "../../utils/loudness"
 import { assembleCues, assembleSpeech, renderSession, type CuePcm, type TakePcm } from "./assemble"
 import { addChapter, addTake, newSession, splitClipAt } from "./edl"
 import type { MusicPick, MusicSlot, Session, Take } from "./edl.types"
@@ -9,9 +10,10 @@ const SR = 100 // small rate keeps the fixtures readable
 
 const PATH = "cues/x.mp3"
 
-const pick = (sourceDurationSec: number): MusicPick => ({
+const pick = (sourceDurationSec: number, lufs: number | null = null): MusicPick => ({
   opfsPath: PATH,
   sourceDurationSec,
+  lufs,
   credit: {
     title: "Pad",
     creator: "someone",
@@ -172,6 +174,44 @@ describe("assembleCues", () => {
     expect(unducked[2]).toBeCloseTo(1, 6)
   })
 
+  // The point of measuring a track at import: one fader position has to mean the same thing
+  // on the next track, or every pick starts the balancing over.
+  describe("matching a cue to the programme target", () => {
+    const bed = (lufs: number | null, gainDb: number): Session =>
+      withMusic(0.05, { lengthSec: 0.05, duck: false, gainDb, pick: pick(0.05, lufs) })
+
+    /** Samples whose level really is `db`, so two beds differ the way their picks claim. */
+    const at = (db: number): CuePcm => ({
+      [PATH]: Float32Array.from({ length: 5 }, () => dbToAmplitude(db)),
+    })
+
+    it("lands two differently mastered tracks in the same place from one fader position", () => {
+      const quiet = assembleCues(bed(-30, -12), at(-30), null, SR)
+      const loud = assembleCues(bed(-18, -12), at(-18), null, SR)
+
+      // 12 dB apart at the source, together after the match. Sample 2 is past both fades.
+      expect(loud[2]).toBeCloseTo(quiet[2], 6)
+    })
+
+    it("puts the cue the asked-for distance under the programme target", () => {
+      const out = assembleCues(bed(-30, -12), at(-30), null, SR)
+
+      expect(out[2]).toBeCloseTo(dbToAmplitude(TARGET_LUFS - 12), 6)
+    })
+
+    it("leaves the fader a raw offset on a track that was never measured", () => {
+      const out = assembleCues(bed(null, -12), at(0), null, SR)
+
+      expect(out[2]).toBeCloseTo(dbToAmplitude(-12), 6)
+    })
+
+    it("clamps rather than amplifying a cue without limit on a wild measurement", () => {
+      const out = assembleCues(bed(-90, 0), at(0), null, SR)
+
+      expect(out[2]).toBeCloseTo(dbToAmplitude(12), 6)
+    })
+  })
+
   it("renders nothing for a slot nobody filled", () => {
     const s0 = addTake(newSession("s", "e"), take("t1", 1), "c1")
     const s = addSlot(s0, newSlot("intro", "m1"))
@@ -208,6 +248,24 @@ describe("renderSession", () => {
     expect(result.durationSec).toBeCloseTo(3, 5)
     expect(result.appliedGainDb).toBeGreaterThan(8)
     expect(result.samples.length).toBe(3 * sr)
+  })
+
+  // `duckDepthDb` is optional, and spread over the duck defaults an explicit `undefined` would
+  // clobber the depth rather than fall through to it — which reaches the mix as NaN.
+  it("ducks by the built-in depth on a session stored before the setting existed", () => {
+    const sr = 48_000
+    const s0 = withMusic(1, { lengthSec: 1, duck: true, pick: pick(1, -20) })
+    const { duckDepthDb: _dropped, ...chain } = s0.chain
+    const s = { ...s0, chain }
+
+    const pcm: TakePcm = {
+      t1: Float32Array.from({ length: sr }, (_, i) => 0.2 * Math.sin((2 * Math.PI * 300 * i) / sr)),
+    }
+    const cuePcm: CuePcm = { [PATH]: Float32Array.from({ length: sr }, () => 0.1) }
+
+    const result = renderSession(s, pcm, sr, cuePcm)
+
+    expect(result.samples.every((v) => Number.isFinite(v))).toBe(true)
   })
 
   it("is byte-for-byte unchanged from the chain output when no slot is filled", () => {

@@ -100,3 +100,31 @@ second reading costs more than the original overreach.
 
 (Environment facts, once confirmed, belong in memory rather than being re-guessed each session:
 dark mode is now recorded there.)
+
+---
+
+## Measure what was asked about, not what the measurement finds most interesting
+
+2026-08-08. Jean: "I feel sometimes my voice is too loud." I measured a published take and led with
+the sharpest anomaly in the data — isolated transients hitting -0.1 dBFS at 0:14, 0:19 and 0:22
+while the surrounding speech sat 17 dB lower — and diagnosed plosives. Correct as a finding, and
+not what he asked. He came back: "it's not spike, it's general (and compared to the calm
+background)."
+
+The same measurement already contained the answer. **LRA 3.7 LU** says the take is uniformly loud,
+which is the definition of "general" — a spiky take has a wide loudness range, and this one had the
+narrowest I have seen. I had the number in the table and read past it, because a 17 dB transient is
+a more striking thing to find than a flat distribution. The band analysis I only ran after the
+correction (80-800 Hz carrying 8-10 dB more than everything above) is what actually explains a
+voice that dominates a calm mix.
+
+The deeper miss: he said "too loud" about a _podcast with a music bed_, and I spent two turns on
+the voice in isolation. Loudness is relative. The complaint was a balance complaint from the first
+message, and the root cause was in his own code — `assemble.ts` applying a slot's `gainDb` as a raw
+offset to tracks mastered at arbitrary levels, so no fader position survived a change of track.
+
+**How to apply:** when a complaint and a measurement disagree about which anomaly matters, the
+complaint wins — go back and find the statistic that corresponds to what was described, because it
+is usually already in the data. And for any "too loud / too quiet / too bright" report, establish
+what it is being compared against before analysing the thing in isolation. A perceptual complaint
+about one element in a mix is a claim about the relationship, not the element.

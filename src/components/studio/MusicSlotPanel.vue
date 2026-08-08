@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import type { TakeAnalysis } from "../../modules/studio/analyzeTake"
+import { DEFAULT_DUCK } from "../../modules/studio/duck"
 import { speechDurationSec } from "../../modules/studio/edl"
 import type { MusicSlot, Session, SlotAnchor, SlotKind } from "../../modules/studio/edl.types"
 import { bitrateFor, contentTier, minutesAtTier } from "../../modules/studio/mediaCodec"
@@ -86,8 +87,38 @@ const setLength = (slot: MusicSlot, value: string) => {
   emit("edit", updateSlot(props.session, slot.id, { lengthSec }))
 }
 
+/**
+ * With the track measured, the gain reads as a distance under the voice and the same number
+ * means the same thing on the next track. Without it there is nothing to measure against, so
+ * the control stays a raw offset over its old wider range and says so.
+ */
+const matched = (slot: MusicSlot): boolean =>
+  !!slot.pick && slot.pick.lufs !== null && slot.pick.lufs !== undefined
+
+const gainRange = (slot: MusicSlot) =>
+  matched(slot) ? { min: -24, max: -6 } : { min: -40, max: 6 }
+
+const loudnessLabel = (slot: MusicSlot): string => {
+  const lufs = slot.pick?.lufs
+  return lufs === null || lufs === undefined
+    ? "unmatched · raw dB"
+    : `${lufs.toFixed(1)} LUFS · matched`
+}
+
 const setGain = (slot: MusicSlot, value: string) =>
   emit("edit", updateSlot(props.session, slot.id, { gainDb: Number(value) }))
+
+/** One depth for every ducked cue: two beds under the same voice should drop together. */
+const duckDepthDb = computed(() => props.session.chain.duckDepthDb ?? DEFAULT_DUCK.depthDb)
+
+const setDuckDepth = (value: string) => {
+  const parsed = Number(value)
+  const depth = Number.isFinite(parsed) ? parsed : DEFAULT_DUCK.depthDb
+  emit("edit", {
+    ...props.session,
+    chain: { ...props.session.chain, duckDepthDb: Math.max(-24, Math.min(-3, depth)) },
+  })
+}
 
 const toggleDuck = (slot: MusicSlot) =>
   emit("edit", updateSlot(props.session, slot.id, { duck: !slot.duck }))
@@ -218,6 +249,19 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
       <p class="tier mono" role="status">
         {{ tierLabel }} · {{ kbps }} kbps · ~{{ minutesBudget }} min budget
       </p>
+      <label class="lbl mono">
+        duck depth
+        <input
+          class="num"
+          type="number"
+          min="-24"
+          max="-3"
+          data-test="duck-depth"
+          title="How far a ducked cue drops while you speak. Shallower keeps the music company under the voice."
+          :value="duckDepthDb"
+          @change="setDuckDepth(($event.target as HTMLInputElement).value)"
+        />
+      </label>
     </div>
 
     <div class="add">
@@ -265,6 +309,7 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
                 min="1"
                 max="600"
                 :value="slot.lengthSec"
+                :data-test="`length-${slot.id}`"
                 @change="setLength(slot, ($event.target as HTMLInputElement).value)"
               />
             </label>
@@ -272,13 +317,19 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
           <span v-else class="lbl mono">start to end</span>
 
           <label class="lbl mono">
-            gain
+            {{ matched(slot) ? "under voice" : "gain" }}
             <input
               class="num"
               type="number"
-              min="-40"
-              max="6"
+              :min="gainRange(slot).min"
+              :max="gainRange(slot).max"
               :value="slot.gainDb"
+              :data-test="`gain-${slot.id}`"
+              :title="
+                matched(slot)
+                  ? 'How far under the voice this sits, in LU. The same number lands in the same place on every track.'
+                  : 'A raw offset: this track has no measured loudness to match against.'
+              "
               @change="setGain(slot, ($event.target as HTMLInputElement).value)"
             />
           </label>
@@ -308,6 +359,13 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
               <a :href="slot.pick.credit.licenseUrl" target="_blank" rel="noopener">
                 {{ slot.pick.credit.license === "cc0" ? "CC0" : "CC BY" }}
               </a>
+            </span>
+            <span
+              class="meta mono loudness"
+              :class="{ unmatched: !matched(slot) }"
+              :data-test="`loudness-${slot.id}`"
+            >
+              {{ loudnessLabel(slot) }}
             </span>
             <button class="btn tiny" @click="openPicker(slot.id)">Replace</button>
           </template>
@@ -387,6 +445,7 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 1rem;
   margin-bottom: 0.75rem;
 }
@@ -494,6 +553,11 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
 .meta a {
   color: inherit;
 }
+/* The matched reading is the normal case, so only the fallback is marked. */
+.loudness.unmatched {
+  font-style: italic;
+  opacity: 0.75;
+}
 .finder {
   margin: 0.6rem 0 0.2rem;
   padding: 0.6rem;
@@ -599,6 +663,9 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
   }
   .head .tier {
     margin-top: 0.15rem;
+  }
+  .head .lbl {
+    margin-top: 0.4rem;
   }
   .btn,
   .chip,

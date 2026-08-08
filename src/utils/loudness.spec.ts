@@ -95,14 +95,14 @@ describe("createLoudnessEstimator", () => {
 
 describe("nextGainDb", () => {
   it("converges in one step from an uncalibrated take", () => {
-    // Recorded flat at -26 LUFS: the microphone needs +10 to reach -16.
-    expect(nextGainDb(-26, 0)).toBe(10)
+    // Recorded flat at -26 LUFS: the microphone needs +7 to reach -19.
+    expect(nextGainDb(-26, 0)).toBe(7)
   })
 
   // The measurement is of the already-boosted signal, so the correction has to
   // build on the gain that produced it rather than replace it.
   it("accumulates onto the gain the take was recorded with", () => {
-    expect(nextGainDb(-20, 6)).toBe(10)
+    expect(nextGainDb(-20, 6)).toBe(7)
   })
 
   it("leaves a take that already hit the target alone", () => {
@@ -110,7 +110,7 @@ describe("nextGainDb", () => {
   })
 
   it("turns a hot take down", () => {
-    expect(nextGainDb(-9, 0)).toBe(-7)
+    expect(nextGainDb(-9, 0)).toBe(-10)
   })
 
   // Amplifying a near-silent take by 40 dB would just make the noise floor

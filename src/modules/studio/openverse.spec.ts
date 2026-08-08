@@ -119,18 +119,31 @@ describe("fetchToOpfs", () => {
     },
   }
 
-  it("stores the bytes and hands back what a slot needs", async () => {
-    const bytes = vi.fn(
+  const bytes = () =>
+    vi.fn(
       async () => new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" })),
     ) as unknown as typeof fetch
 
-    const pick = await fetchToOpfs(result, bytes)
+  it("stores the bytes and hands back what a slot needs", async () => {
+    const pick = await fetchToOpfs(result, bytes(), async () => -24.3)
 
     expect(pick).toEqual({
       opfsPath: "cues/abc.mp3",
       sourceDurationSec: 30,
       credit: result.credit,
+      lufs: -24.3,
     })
+  })
+
+  // A track that will not decode is still playable; it just falls back to a raw gain offset.
+  it("keeps the pick when the loudness cannot be measured", async () => {
+    const thrown = await fetchToOpfs(result, bytes(), async () => {
+      throw new Error("no decoder")
+    })
+    expect(thrown).toMatchObject({ opfsPath: "cues/abc.mp3", lufs: null })
+
+    const undecodable = await fetchToOpfs(result, bytes(), async () => null)
+    expect(undecodable).toMatchObject({ opfsPath: "cues/abc.mp3", lufs: null })
   })
 
   it("gives back nothing when the download fails", async () => {

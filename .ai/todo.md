@@ -120,3 +120,36 @@ Handover: `docs/handover/slice-7-music-slots.md`.
 - [ ] **Live-verify (browser gate):** sign in from the nav (its typeahead is new), refresh,
       sign out and back in, the `?handle=` cross-link, a publish from `/studio`, and an existing
       session surviving the deploy without re-consent.
+
+## Music beds match the programme target (DONE 2026-08-08)
+
+Jean: "I feel sometimes my voice is too loud" — then, correcting a first diagnosis of plosive
+spikes, "it's not spike, it's general (and compared to the calm background)". Measuring a
+published take (mono Opus, 1:40) with ffmpeg: -17.2 LUFS integrated, -0.1 dBTP true peak,
+LRA 3.7 LU, energy piled at 80-800 Hz and 8-10 dB down above 800. Uniformly hot and low-mid
+heavy, no clipping. The rest was in the app.
+
+- [x] `MusicPick.lufs` (optional): every Openverse track is mastered at a different level, so
+      `assemble.ts` applying `clip.gainDb` as a raw offset made one fader position land
+      somewhere else on the next track. Measured once in `fetchToOpfs`, never at render.
+- [x] `cueGainDb` in `assemble.ts`: `targetLufs + gainDb - sourceLufs`, clamped to [-48, +12].
+      A pick with no measurement falls through to the old raw offset, so stored sessions render
+      unchanged.
+- [x] `measureLufs` extracted to `utils/loudness.ts`; `analyzeTake` now calls it instead of
+      carrying its own copy of the window loop.
+- [x] `TARGET_LUFS` -16 → **-19**. The programme is mono and players fan mono to both channels,
+      worth ~3 dB — at -16 it arrived where a -13 LUFS stereo episode would.
+- [x] Ambient bed default -20 → **-14 dB**, still quieter than a break (-12), which is the
+      invariant `musicSlots.spec` pins. A bed that quiet left the voice alone in the space, and
+      a voice with nothing around it reads as louder, not softer.
+- [x] `ChainSettings.duckDepthDb` (optional, default -8, was a hardcoded -12 in `DEFAULT_DUCK`).
+      Passed with `?? DEFAULT_DUCK.depthDb` — spread over the defaults, an absent value would
+      land as an explicit `undefined` and clobber the depth, reaching the mix as NaN. Specced.
+- [x] Panel: gain reads "under voice" in LU over -24..-6 when the track is measured, "gain" over
+      the old -40..6 when it is not, plus a `-24.3 LUFS · matched` / `unmatched · raw dB` badge
+      and a duck-depth control in the head.
+- [x] Gates: **381 tests**, browser suite 8, build clean, lint, fmt:check.
+- [ ] No UI for `chain.targetLufs` — there is no chain-settings panel in the app at all, and a
+      music panel is the wrong home for a programme-wide control. Default changed instead.
+- [ ] **Live-verify:** swap a bed for a much louder track without touching the fader and confirm
+      the level under speech holds; measure an export at ~-19 LUFS / under -1 dBTP.

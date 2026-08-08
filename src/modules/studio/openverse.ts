@@ -1,4 +1,7 @@
+import { measureLufs } from "../../utils/loudness"
 import type { MusicCredit, MusicPick } from "./edl.types"
+import { SESSION_SAMPLE_RATE } from "./edl.types"
+import { decodeTakeToMono } from "./mediaCodec"
 import { writeCueFile } from "./opfsCues"
 
 // Anonymous Openverse callers get 20 requests/minute and 200/day per client IP.
@@ -125,12 +128,24 @@ export const searchMusic = async (
 }
 
 /**
+ * Loudness of the downloaded track. Measured here, once, rather than at render: the decode is
+ * the expensive part and the answer never changes for a given file.
+ */
+export type MeasurePick = (file: File) => Promise<number | null>
+
+const decodeAndMeasure: MeasurePick = async (file) => {
+  const decoded = await decodeTakeToMono(file, SESSION_SAMPLE_RATE)
+  return decoded ? measureLufs(decoded.samples, SESSION_SAMPLE_RATE) : null
+}
+
+/**
  * The bytes are copied once, at pick time, so the render never touches the network and
  * publishing stays an offline operation.
  */
 export const fetchToOpfs = async (
   result: MusicResult,
   fetchImpl: typeof fetch = fetch,
+  measure: MeasurePick = decodeAndMeasure,
 ): Promise<MusicPick | null> => {
   try {
     const response = await fetchImpl(result.audioUrl)
@@ -140,7 +155,10 @@ export const fetchToOpfs = async (
       type: blob.type || `audio/${result.filetype}`,
     })
     const opfsPath = await writeCueFile(result.id, file, result.filetype)
-    return { opfsPath, sourceDurationSec: result.durationSec, credit: result.credit }
+    // A track that will not decode is still worth keeping: it plays, it just falls back to a
+    // raw gain offset instead of a matched one.
+    const lufs = await measure(file).catch(() => null)
+    return { opfsPath, sourceDurationSec: result.durationSec, credit: result.credit, lufs }
   } catch {
     return null
   }

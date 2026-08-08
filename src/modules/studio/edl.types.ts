@@ -20,6 +20,14 @@ export interface MusicPick {
   opfsPath: string
   sourceDurationSec: number
   credit: MusicCredit
+  /**
+   * Integrated loudness of the source as downloaded. Every track is mastered at a different
+   * level, so without this a slot's gain is an offset from an unknown starting point and the
+   * same fader lands somewhere else on the next track. Null when the measurement failed, and
+   * absent on a pick stored before it was recorded — both fall back to a raw offset in
+   * `cueGainDb`.
+   */
+  lufs?: number | null
 }
 
 /**
@@ -68,7 +76,7 @@ export interface Take {
 
 export type ClipSource =
   | { kind: "take"; takeId: string }
-  | { kind: "music"; opfsPath: string; credit: MusicCredit }
+  | { kind: "music"; opfsPath: string; credit: MusicCredit; sourceLufs: number | null }
 
 /** One region of a source placed on the timeline. `duck` is inert on speech clips. */
 export interface Clip {
@@ -79,6 +87,11 @@ export interface Clip {
   outSec: number
   /** On the timeline. */
   atSec: number
+  /**
+   * Speech: a plain offset. Music with a measured `sourceLufs`: how far under the programme
+   * target the cue should sit, which is what makes one fader position mean the same thing on
+   * every track.
+   */
   gainDb: number
   fadeInSec: number
   fadeOutSec: number
@@ -103,8 +116,8 @@ export interface Chapter {
 }
 
 /**
- * The limiter is a clip guard, not a compressor. Loudness normalises to -16 LUFS over every
- * rendered sample (two-pass), not the polled estimate loudness.ts computes live.
+ * The limiter is a clip guard, not a compressor. Loudness normalises to `targetLufs` over
+ * every rendered sample (two-pass), not the polled estimate loudness.ts computes live.
  */
 export interface ChainSettings {
   hpfHz: number
@@ -113,6 +126,11 @@ export interface ChainSettings {
   compressorThresholdDb: number
   targetLufs: number
   limiterCeilingDb: number
+  /**
+   * How far a ducked cue drops under speech. Optional so sessions stored before it read as
+   * absent and fall back to `DEFAULT_DUCK`.
+   */
+  duckDepthDb?: number
 }
 
 export interface Session {

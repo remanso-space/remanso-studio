@@ -12,6 +12,7 @@ export const DEFAULT_CHAIN: ChainSettings = {
   compressorThresholdDb: -18,
   targetLufs: TARGET_LUFS,
   limiterCeilingDb: -1,
+  duckDepthDb: -8,
 }
 
 export const newSession = (id: string, title: string): Session => ({

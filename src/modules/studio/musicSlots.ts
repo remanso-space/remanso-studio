@@ -30,12 +30,16 @@ interface SlotDefaults {
  * that keeps going, so it is quiet and ducked; an outro plays out after the last word. An
  * ambient bed runs under everything, so it is quieter still, ducked, and its length is derived
  * rather than stored — the 0 here is the marker for that.
+ *
+ * The bed sits 14 dB under the voice, not 20: a bed that quiet leaves the voice alone in the
+ * space, and a voice with nothing around it reads as louder, not softer. The duck takes it
+ * further down again under speech.
  */
 export const SLOT_DEFAULTS: Record<SlotKind, SlotDefaults> = {
   intro: { anchor: { kind: "absolute", atSec: 0 }, lengthSec: 8, gainDb: -6, duck: false },
   break: { anchor: { kind: "chapter", chapterIndex: 0 }, lengthSec: 4, gainDb: -12, duck: true },
   outro: { anchor: { kind: "speech-end" }, lengthSec: 10, gainDb: -6, duck: false },
-  ambient: { anchor: { kind: "absolute", atSec: 0 }, lengthSec: 0, gainDb: -20, duck: true },
+  ambient: { anchor: { kind: "absolute", atSec: 0 }, lengthSec: 0, gainDb: -14, duck: true },
 }
 
 export const newSlot = (kind: SlotKind, id: string): MusicSlot => ({
@@ -128,7 +132,14 @@ export const clipsForSlot = (session: Session, slot: MusicSlot): Clip[] => {
   if (available <= 0) return []
 
   const slotFade = Math.min(SLOT_FADE_SEC, lengthSec / 3)
-  const source = { kind: "music", opfsPath: pick.opfsPath, credit: pick.credit } as const
+  // The measured loudness rides on the clip so the mix pass can match a cue to the programme
+  // target without reaching back through the session to find the slot it came from.
+  const source = {
+    kind: "music",
+    opfsPath: pick.opfsPath,
+    credit: pick.credit,
+    sourceLufs: pick.lufs ?? null,
+  } as const
 
   const oneShot = (durationSec: number, index: number, fadeIn: number, fadeOut: number): Clip => ({
     id: `${slot.id}:${index}`,
