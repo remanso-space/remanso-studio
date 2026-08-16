@@ -9,11 +9,16 @@ import MusicSlotPanel from "./MusicSlotPanel.vue"
 
 const searchMusic = vi.fn()
 const fetchToOpfs = vi.fn()
+const importCue = vi.fn()
 
 vi.mock("../../modules/studio/openverse", () => ({
   PRESET_QUERIES: ["calm ambient pad", "warm drone"],
   searchMusic: (...args: unknown[]) => searchMusic(...args),
   fetchToOpfs: (...args: unknown[]) => fetchToOpfs(...args),
+}))
+
+vi.mock("../../modules/studio/importCue", () => ({
+  importCue: (...args: unknown[]) => importCue(...args),
 }))
 
 const take: Take = {
@@ -83,6 +88,7 @@ const playing = () => FakeAudio.made.filter((a) => !a.paused)
 
 beforeEach(() => {
   FakeAudio.made = []
+  vi.clearAllMocks()
   vi.stubGlobal("Audio", FakeAudio)
 })
 
@@ -94,6 +100,14 @@ const mountPanel = (s: Session = session()) =>
 const lastEdit = (w: ReturnType<typeof mountPanel>): Session => {
   const edits = w.emitted("edit") as Session[][]
   return edits[edits.length - 1][0]
+}
+
+/** jsdom will not let a test assign `files`, so the list is defined onto the element. */
+const pickFile = async (w: ReturnType<typeof mountPanel>, slotId: string, file: File) => {
+  const field = w.find(`[data-test="upload-${slotId}"]`)
+  Object.defineProperty(field.element, "files", { value: [file], configurable: true })
+  await field.trigger("change")
+  await w.vm.$nextTick()
 }
 
 describe("MusicSlotPanel", () => {
@@ -150,6 +164,62 @@ describe("MusicSlotPanel", () => {
     await w.vm.$nextTick()
 
     expect(w.find(".error").text()).toContain("minute")
+  })
+
+  it("fills a slot from a file of the author's own, bypassing the search", async () => {
+    const uploaded: MusicPick = {
+      opfsPath: "cues/cue-1.mp3",
+      sourceDurationSec: 42,
+      lufs: -14.5,
+      credit: {
+        title: "Bed",
+        creator: "you",
+        license: "licensed",
+        licenseUrl: "",
+        sourceUrl: "cue:cue-1",
+      },
+    }
+    importCue.mockResolvedValue({ ok: true, pick: uploaded })
+
+    const slot = newSlot("ambient", "m1")
+    const w = mountPanel(addSlot(session(), slot))
+    await w.find(`[data-test="find-${slot.id}"]`).trigger("click")
+    const file = new File([new Uint8Array([1])], "Bed.mp3", { type: "audio/mpeg" })
+    await pickFile(w, slot.id, file)
+
+    expect(importCue).toHaveBeenCalledWith(file, expect.stringContaining("cue-"))
+    expect(fetchToOpfs).not.toHaveBeenCalled()
+    expect(lastEdit(w).musicSlots[0].pick).toEqual(uploaded)
+  })
+
+  it("credits an imported cue to nobody and links no licence it cannot know", async () => {
+    const slot = newSlot("ambient", "m1")
+    const filled = fillSlot(addSlot(session(), slot), slot.id, {
+      ...pick,
+      credit: {
+        title: "Bed",
+        creator: "you",
+        license: "licensed",
+        licenseUrl: "",
+        sourceUrl: "cue:cue-1",
+      },
+    })
+    const w = mountPanel(filled)
+
+    expect(w.text()).toContain("your own licence")
+    expect(w.find(".meta a").exists()).toBe(false)
+  })
+
+  it("says why an imported file was refused instead of leaving the slot silently empty", async () => {
+    importCue.mockResolvedValue({ ok: false, error: "“notes.pdf” is not an audio file." })
+
+    const slot = newSlot("intro", "m1")
+    const w = mountPanel(addSlot(session(), slot))
+    await w.find(`[data-test="find-${slot.id}"]`).trigger("click")
+    await pickFile(w, slot.id, new File([new Uint8Array([1])], "notes.pdf"))
+
+    expect(w.find(".error").text()).toContain("not an audio file")
+    expect(w.emitted("edit")).toBeUndefined()
   })
 
   it("shows the credit of a filled slot with a link to its licence", () => {

@@ -4,7 +4,15 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
 import type { TakeAnalysis } from "../../modules/studio/analyzeTake"
 import { DEFAULT_DUCK } from "../../modules/studio/duck"
 import { speechDurationSec } from "../../modules/studio/edl"
-import type { MusicSlot, Session, SlotAnchor, SlotKind } from "../../modules/studio/edl.types"
+import type {
+  MusicCredit,
+  MusicSlot,
+  Session,
+  SlotAnchor,
+  SlotKind,
+} from "../../modules/studio/edl.types"
+import { importCue } from "../../modules/studio/importCue"
+import { IMPORT_ACCEPT } from "../../modules/studio/importTake"
 import { bitrateFor, contentTier, minutesAtTier } from "../../modules/studio/mediaCodec"
 import {
   addSlot,
@@ -42,6 +50,11 @@ const emit = defineEmits<{ edit: [session: Session] }>()
 
 let counter = 0
 const nextId = () => `slot-${Date.now()}-${(counter += 1)}`
+const nextCueId = () => `cue-${Date.now()}-${(counter += 1)}`
+
+/** What the licence reads as under a slot. An imported file's terms are the author's own. */
+const licenseLabel = (credit: MusicCredit): string =>
+  ({ cc0: "CC0", by: "CC BY", licensed: "your own licence" })[credit.license]
 
 // Real-break silences included, so the bitrate/minutes budget is honest.
 const programmeSec = computed(() => programmeDurationSec(applySpeechBreaks(props.session)))
@@ -226,6 +239,34 @@ const pick = async (slotId: string, result: MusicResult) => {
   pickerFor.value = null
 }
 
+const importing = ref(false)
+
+/**
+ * The picker only lists openly licensed audio. A subscription library, a commissioned jingle
+ * or a track of the author's own arrives this way instead — decoded and measured like a pick,
+ * but credited to nobody, since only the author knows what its licence says.
+ */
+const upload = async (slotId: string, event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  // Cleared so picking the same file twice in a row still fires a change.
+  input.value = ""
+  if (!file) return
+
+  stopPreview()
+  searchError.value = null
+  importing.value = true
+  const outcome = await importCue(file, nextCueId())
+  importing.value = false
+
+  if (!outcome.ok) {
+    searchError.value = outcome.error
+    return
+  }
+  emit("edit", fillSlot(props.session, slotId, outcome.pick))
+  pickerFor.value = null
+}
+
 // What the music costs the encode, and how many minutes that leaves under the 50 MB ceiling.
 const tier = computed(() => contentTier(props.session))
 const kbps = computed(() => Math.round(bitrateFor(programmeSec.value, tier.value) / 1000))
@@ -356,9 +397,15 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
             <span class="track">{{ slot.pick.credit.title }}</span>
             <span class="meta mono">
               {{ slot.pick.credit.creator }} ·
-              <a :href="slot.pick.credit.licenseUrl" target="_blank" rel="noopener">
-                {{ slot.pick.credit.license === "cc0" ? "CC0" : "CC BY" }}
+              <a
+                v-if="slot.pick.credit.licenseUrl"
+                :href="slot.pick.credit.licenseUrl"
+                target="_blank"
+                rel="noopener"
+              >
+                {{ licenseLabel(slot.pick.credit) }}
               </a>
+              <template v-else>{{ licenseLabel(slot.pick.credit) }}</template>
             </span>
             <span
               class="meta mono loudness"
@@ -403,6 +450,20 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
             </button>
           </div>
 
+          <!-- A file the author already has the rights to, from a stock library or their own
+               work, bypasses the openly licensed catalogue entirely. -->
+          <label class="btn tiny upload">
+            {{ importing ? "Reading…" : "Use a file of your own" }}
+            <input
+              class="file"
+              type="file"
+              :accept="IMPORT_ACCEPT"
+              :disabled="importing"
+              :data-test="`upload-${slot.id}`"
+              @change="upload(slot.id, $event)"
+            />
+          </label>
+
           <p v-if="searchError" class="error">{{ searchError }}</p>
 
           <ul v-if="results.length" class="results">
@@ -413,7 +474,7 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
               <span class="track">{{ r.title }}</span>
               <span class="meta mono">
                 {{ r.creator }} · {{ formatDuration(r.durationSec) ?? "0:00" }} ·
-                {{ r.credit.license === "cc0" ? "CC0" : "CC BY" }}
+                {{ licenseLabel(r.credit) }}
               </span>
               <button class="btn tiny" :disabled="!!fetchingId" @click="pick(slot.id, r)">
                 {{ fetchingId === r.id ? "Fetching…" : "Use" }}
@@ -622,6 +683,23 @@ const hasBed = computed(() => slots.value.some((s) => s.kind === "ambient"))
 .search-btn:disabled {
   opacity: 0.6;
   cursor: default;
+}
+/* The input stays in the layer under the label: hidden with `display: none` it would drop out
+   of the tab order and the control would be mouse-only. */
+.upload {
+  position: relative;
+  overflow: hidden;
+  margin-top: 0.5rem;
+}
+.upload:focus-within {
+  color: var(--hw-pink-deep);
+  border-color: var(--hw-pink);
+}
+.file {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 .results {
   list-style: none;

@@ -7,11 +7,15 @@ export const SESSION_SAMPLE_RATE = 48_000
 
 export type SlotKind = "intro" | "break" | "outro" | "ambient"
 
-/** CC0 asks for no attribution, but the credit is kept so the panel can show what was picked. */
+/**
+ * CC0 asks for no attribution, but the credit is kept so the panel can show what was picked.
+ * `licensed` is a file the author brought themselves — a stock subscription, their own
+ * recording — where the terms live outside this app and only the author knows them.
+ */
 export interface MusicCredit {
   title: string
   creator: string
-  license: "cc0" | "by"
+  license: "cc0" | "by" | "licensed"
   licenseUrl: string
   sourceUrl: string
 }
