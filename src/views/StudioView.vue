@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useAtprotoLogin } from "vue-atproto-login"
 
 import MusicSlotPanel from "../components/studio/MusicSlotPanel.vue"
+import PodcastCategoryPanel from "../components/studio/PodcastCategoryPanel.vue"
 import DerushPanel from "../components/studio/DerushPanel.vue"
 import ProgrammeTimeline from "../components/studio/ProgrammeTimeline.vue"
 import { useTakeRecorder } from "../composables/useTakeRecorder"
@@ -445,6 +446,8 @@ const copyLink = async () => {
           <p class="signed-in">
             Signed in as <span class="mono">{{ handle }}</span>
           </p>
+
+          <PodcastCategoryPanel v-if="did" :did="did" />
 
           <div class="target">
             <label class="field">
