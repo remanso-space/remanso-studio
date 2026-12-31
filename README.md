@@ -1,4 +1,4 @@
-# remanso-at
+# remanso-studio
 
 **Remanso Studio** — an ode to expression and to what you keep in your PDS.
 
@@ -187,9 +187,9 @@ Pushes to `main` are picked up by Coolify at https://platform.apoena.dev.
 `origin` pushes to both remotes at once. Gitea is authoritative, GitHub is a mirror.
 
 ```
-fetch  ssh://git@git.apoena.dev:22222/remanso-space/remanso-at.git
-push   ssh://git@git.apoena.dev:22222/remanso-space/remanso-at.git
-push   git@github.com:remanso-space/remanso-at.git
+fetch  ssh://git@git.apoena.dev:22222/remanso-space/remanso-studio.git
+push   ssh://git@git.apoena.dev:22222/remanso-space/remanso-studio.git
+push   git@github.com:remanso-space/remanso-studio.git
 ```
 
 ## Related

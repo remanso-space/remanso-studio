@@ -20,8 +20,8 @@ recordings, which it does not do today.
 |                          |                                                                                  |
 | ------------------------ | -------------------------------------------------------------------------------- |
 | Live                     | https://remanso.at (www 301s to apex)                                            |
-| Gitea                    | https://git.apoena.dev/remanso-space/remanso-at                                  |
-| GitHub mirror            | https://github.com/remanso-space/remanso-at                                      |
+| Gitea                    | https://git.apoena.dev/remanso-space/remanso-studio                                  |
+| GitHub mirror            | https://github.com/remanso-space/remanso-studio                                      |
 | Coolify app              | `pdwaatkwhp1fqthcmq2crrv3`                                                       |
 | Coolify project / server | `o4w3ghkux3zo3wm8gsxri5lg` / `adnwww057yrh5a1b1nfo5o26`                          |
 | Gitea webhook            | id 35, push events, to `platform.apoena.dev/webhooks/source/gitea/events/manual` |
@@ -82,8 +82,8 @@ curl -o /dev/null -w '%{content_type}\n'  https://remanso.at/client-metadata.jso
 ## Gotchas hit, so you don't rediscover them
 
 - **The Coolify git-URL truncation is real.** `POST /applications/public` stored
-  `git_repository` as `remanso-space/remanso-at`, which fails at clone. It was PATCHed to
-  `https://git.apoena.dev/remanso-space/remanso-at.git` and read back to confirm. Any future app
+  `git_repository` as `remanso-space/remanso-studio`, which fails at clone. It was PATCHed to
+  `https://git.apoena.dev/remanso-space/remanso-studio.git` and read back to confirm. Any future app
   needs the same two-step.
 - **`packageManager` must be pinned in `package.json`.** The Dockerfile runs `corepack enable`,
   and without the pin corepack picks its own pnpm, which can reject the committed lockfile.

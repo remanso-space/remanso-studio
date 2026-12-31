@@ -38,7 +38,7 @@ const version = __APP_VERSION__
         <div class="footer-links">
           <a href="https://remanso.space">remanso.space</a>
           <a href="https://atproto.com/">atproto</a>
-          <a href="https://git.apoena.dev/remanso-space/remanso-at">source</a>
+          <a href="https://git.apoena.dev/remanso-space/remanso-studio">source</a>
         </div>
       </div>
       <div class="footer-fine mono">
