@@ -258,6 +258,9 @@ defineExpose({ readSelection })
 </template>
 
 <style scoped>
+.mono {
+  font-family: var(--hw-mono);
+}
 .transcript {
   margin-top: 1rem;
   border-top: 1px solid var(--hw-rule);
