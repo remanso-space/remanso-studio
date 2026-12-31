@@ -75,9 +75,9 @@ const places = computed(() => {
   }
   props.session.chapters.forEach((chapter, index) => {
     opts.push({
-      value: `chapter:${index}`,
+      value: `chapter:${chapter.id}`,
       label: `chapter ${index + 1}${chapter.title ? ` · ${chapter.title}` : ""}`,
-      anchor: { kind: "chapter", chapterIndex: index },
+      anchor: { kind: "chapter", chapterId: chapter.id },
     })
   })
   opts.push({ value: "speech-end", label: "after the last word", anchor: { kind: "speech-end" } })
@@ -86,7 +86,7 @@ const places = computed(() => {
 
 const anchorValue = (slot: MusicSlot): string => {
   if (slot.anchor.kind === "absolute") return `abs:${slot.anchor.atSec}`
-  if (slot.anchor.kind === "chapter") return `chapter:${slot.anchor.chapterIndex}`
+  if (slot.anchor.kind === "chapter") return `chapter:${slot.anchor.chapterId}`
   return "speech-end"
 }
 
@@ -140,7 +140,7 @@ const togglePause = (slot: MusicSlot) =>
   emit("edit", updateSlot(props.session, slot.id, { pauseSpeech: !slot.pauseSpeech }))
 
 const add = (kind: SlotKind) => {
-  const slot = newSlot(kind, nextId())
+  const slot = newSlot(kind, nextId(), props.session)
   emit("edit", addSlot(props.session, slot))
   openPicker(slot.id)
 }

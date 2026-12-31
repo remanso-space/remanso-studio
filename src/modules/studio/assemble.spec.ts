@@ -73,11 +73,11 @@ describe("assembleSpeech", () => {
     let s = addTake(newSession("s", "e"), take("t1", 1), "c1")
     const slot = newSlot("break", "m1")
     s = addSlot(s, slot)
-    s = addChapter(s, { takeId: "t1", atTakeSec: 0.5 })
+    s = addChapter(s, { id: "ch0_5", takeId: "t1", atTakeSec: 0.5 })
     s = updateSlot(s, slot.id, {
       pick: pick(1),
       lengthSec: 0.5,
-      anchor: { kind: "chapter", chapterIndex: 0 },
+      anchor: { kind: "chapter", chapterId: "ch0_5" },
       pauseSpeech: true,
     })
     const out = assembleSpeech(applySpeechBreaks(s), { t1: ramp(100) }, SR)
@@ -221,7 +221,7 @@ describe("assembleCues", () => {
 
   it("renders nothing for a chapter slot whose mark was edited out", () => {
     const s0 = addTake(newSession("s", "e"), take("t1", 0.05), "c1")
-    const withChapter = addChapter(s0, { takeId: "t1", atTakeSec: 999 })
+    const withChapter = addChapter(s0, { id: "ch999", takeId: "t1", atTakeSec: 999 })
     const slot = newSlot("break", "m1")
     const s = updateSlot(addSlot(withChapter, slot), slot.id, {
       lengthSec: 0.05,

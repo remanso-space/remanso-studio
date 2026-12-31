@@ -37,18 +37,24 @@ interface SlotDefaults {
  */
 export const SLOT_DEFAULTS: Record<SlotKind, SlotDefaults> = {
   intro: { anchor: { kind: "absolute", atSec: 0 }, lengthSec: 8, gainDb: -6, duck: false },
-  break: { anchor: { kind: "chapter", chapterIndex: 0 }, lengthSec: 4, gainDb: -12, duck: true },
+  break: { anchor: { kind: "chapter", chapterId: "" }, lengthSec: 4, gainDb: -12, duck: true },
   outro: { anchor: { kind: "speech-end" }, lengthSec: 10, gainDb: -6, duck: false },
   ambient: { anchor: { kind: "absolute", atSec: 0 }, lengthSec: 0, gainDb: -14, duck: true },
 }
 
-export const newSlot = (kind: SlotKind, id: string): MusicSlot => ({
-  id,
-  kind,
-  ...SLOT_DEFAULTS[kind],
-  inSec: 0,
-  pick: null,
-})
+/**
+ * A break hangs off the first chapter that exists when it is created; with none yet, its
+ * empty chapter id resolves to nothing until the author picks one.
+ */
+export const newSlot = (kind: SlotKind, id: string, session?: Session): MusicSlot => {
+  const defaults = SLOT_DEFAULTS[kind]
+  const firstChapterId = session?.chapters[0]?.id
+  const anchor: SlotAnchor =
+    defaults.anchor.kind === "chapter" && firstChapterId
+      ? { kind: "chapter", chapterId: firstChapterId }
+      : defaults.anchor
+  return { id, kind, ...defaults, anchor, inSec: 0, pick: null }
+}
 
 export const addSlot = (session: Session, slot: MusicSlot): Session => ({
   ...session,
@@ -83,7 +89,8 @@ export const resolveAnchorSec = (session: Session, slot: MusicSlot): number | nu
     case "speech-end":
       return speechDurationSec(session)
     case "chapter": {
-      const chapter = session.chapters[slot.anchor.chapterIndex]
+      const { chapterId } = slot.anchor
+      const chapter = session.chapters.find((c) => c.id === chapterId)
       if (!chapter) return null
       return projectChapterToTimeline(session, chapter)
     }

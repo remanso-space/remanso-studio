@@ -46,7 +46,7 @@ describe("snapPoints", () => {
 
   it("includes speech onsets from the analyses and a chapter mark", () => {
     let s = addTake(newSession("s", "e"), take("t1", 10), "c1")
-    s = addChapter(s, { takeId: "t1", atTakeSec: 6 })
+    s = addChapter(s, { id: "ch6", takeId: "t1", atTakeSec: 6 })
     const points = snapPoints(s, { t1: { onsets: [0, 4.5] } })
 
     expect(points.find((p) => p.kind === "chapter")?.atSec).toBe(6)

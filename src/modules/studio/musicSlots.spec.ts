@@ -7,6 +7,7 @@ import {
   clipEndSec,
   newSession,
   projectChapterToTimeline,
+  removeChapter,
   speechTrack,
 } from "./edl"
 import type { MusicPick, Session, Take } from "./edl.types"
@@ -66,6 +67,9 @@ const withSlot = (
   return { session, slotId: slot.id }
 }
 
+const anchorTo = (session: Session, chapterId: string): Session =>
+  updateSlot(session, "m1", { anchor: { kind: "chapter", chapterId } })
+
 describe("slot defaults", () => {
   it("opens loud and unducked, breaks quiet and ducked", () => {
     expect(SLOT_DEFAULTS.intro.duck).toBe(false)
@@ -115,11 +119,33 @@ describe("resolveAnchorSec", () => {
 
   it("follows a chapter mark, and resolves to nothing once the mark is edited out", () => {
     const { session } = withSlot("break", 30)
-    const s = addChapter(session, { takeId: "t1", atTakeSec: 20 })
+    const s = anchorTo(addChapter(session, { id: "ch20", takeId: "t1", atTakeSec: 20 }), "ch20")
     expect(resolveAnchorSec(s, s.musicSlots[0])).toBe(20)
 
-    const gone = addChapter(session, { takeId: "t1", atTakeSec: 900 })
+    const gone = anchorTo(
+      addChapter(session, { id: "ch900", takeId: "t1", atTakeSec: 900 }),
+      "ch900",
+    )
     expect(resolveAnchorSec(gone, gone.musicSlots[0])).toBeNull()
+  })
+
+  it("keeps a break on its chapter when another chapter is added before it", () => {
+    const { session } = withSlot("break", 30)
+    let s = anchorTo(addChapter(session, { id: "a", takeId: "t1", atTakeSec: 20 }), "a")
+    s = addChapter(s, { id: "b", takeId: "t1", atTakeSec: 40 })
+    s = addChapter(s, { id: "before", takeId: "t1", atTakeSec: 5 })
+    expect(s.chapters.map((c) => c.id)).toEqual(["before", "a", "b"])
+    expect(resolveAnchorSec(s, s.musicSlots[0])).toBe(20)
+
+    expect(resolveAnchorSec(removeChapter(s, "a"), s.musicSlots[0])).toBeNull()
+  })
+
+  it("hangs a new break off the first chapter, or off nothing when there is none", () => {
+    expect(newSlot("break", "m9").anchor).toEqual({ kind: "chapter", chapterId: "" })
+    const { session } = withSlot("intro", 30)
+    const s = addChapter(session, { id: "a", takeId: "t1", atTakeSec: 20 })
+    expect(newSlot("break", "m9", s).anchor).toEqual({ kind: "chapter", chapterId: "a" })
+    expect(newSlot("intro", "m9", s).anchor).toEqual({ kind: "absolute", atSec: 0 })
   })
 
   it("resolves to nothing when the chapter it points at does not exist", () => {
@@ -158,7 +184,7 @@ describe("clipsForSlot", () => {
 
   it("marks a ducked slot for the speech envelope", () => {
     const { session } = withSlot("break", 30, { lengthSec: 4 })
-    const s = addChapter(session, { takeId: "t1", atTakeSec: 20 })
+    const s = anchorTo(addChapter(session, { id: "ch20", takeId: "t1", atTakeSec: 20 }), "ch20")
     const clip = clipsForSlot(s, s.musicSlots[0])[0]
     expect(clip.atSec).toBe(20)
     expect(clip.duck).toBe("under-speech")
@@ -302,10 +328,10 @@ describe("an ambient bed (start to end)", () => {
     const brk = newSlot("break", "m2")
     s = addSlot(s, brk)
     s = fillSlot(s, brk.id, pick(30))
-    s = addChapter(s, { takeId: "t1", atTakeSec: 20 })
+    s = addChapter(s, { id: "ch20", takeId: "t1", atTakeSec: 20 })
     s = updateSlot(s, brk.id, {
       lengthSec: 4,
-      anchor: { kind: "chapter", chapterIndex: 0 },
+      anchor: { kind: "chapter", chapterId: "ch20" },
       pauseSpeech: true,
     })
 
@@ -348,10 +374,10 @@ describe("applySpeechBreaks (real breaks that pause the recording)", () => {
     const slot = newSlot("break", "m1")
     s = addSlot(s, slot)
     s = fillSlot(s, slot.id, pick(30))
-    s = addChapter(s, { takeId: "t1", atTakeSec })
+    s = addChapter(s, { id: `ch${atTakeSec}`, takeId: "t1", atTakeSec })
     return updateSlot(s, slot.id, {
       lengthSec,
-      anchor: { kind: "chapter", chapterIndex: 0 },
+      anchor: { kind: "chapter", chapterId: `ch${atTakeSec}` },
       pauseSpeech: true,
     })
   }
@@ -364,8 +390,11 @@ describe("applySpeechBreaks (real breaks that pause the recording)", () => {
   it("does not pause a break with no track picked yet", () => {
     let s = addTake(newSession("s", "e"), take("t1", 60), "c1")
     s = addSlot(s, newSlot("break", "m1"))
-    s = addChapter(s, { takeId: "t1", atTakeSec: 20 })
-    s = updateSlot(s, "m1", { anchor: { kind: "chapter", chapterIndex: 0 }, pauseSpeech: true })
+    s = addChapter(s, { id: "ch20", takeId: "t1", atTakeSec: 20 })
+    s = updateSlot(s, "m1", {
+      anchor: { kind: "chapter", chapterId: "ch20" },
+      pauseSpeech: true,
+    })
     expect(applySpeechBreaks(s)).toBe(s)
   })
 
@@ -387,7 +416,7 @@ describe("applySpeechBreaks (real breaks that pause the recording)", () => {
 
   it("moves a later chapter and a speech-end outro past the gap", () => {
     let s = breakSession(4, 20)
-    s = addChapter(s, { takeId: "t1", atTakeSec: 40 })
+    s = addChapter(s, { id: "ch40", takeId: "t1", atTakeSec: 40 })
     const outro = newSlot("outro", "m2")
     s = addSlot(s, outro)
     s = fillSlot(s, outro.id, pick(30))
@@ -401,14 +430,13 @@ describe("applySpeechBreaks (real breaks that pause the recording)", () => {
 
   it("stacks the offsets of two pausing breaks in timeline order", () => {
     let s = breakSession(4, 20)
-    s = addChapter(s, { takeId: "t1", atTakeSec: 40 })
+    s = addChapter(s, { id: "ch40", takeId: "t1", atTakeSec: 40 })
     const b2 = newSlot("break", "m2")
     s = addSlot(s, b2)
     s = fillSlot(s, b2.id, pick(30))
-    const idx = s.chapters.findIndex((c) => c.atTakeSec === 40)
     s = updateSlot(s, b2.id, {
       lengthSec: 6,
-      anchor: { kind: "chapter", chapterIndex: idx },
+      anchor: { kind: "chapter", chapterId: "ch40" },
       pauseSpeech: true,
     })
     const eff = applySpeechBreaks(s)

@@ -36,11 +36,12 @@ export interface MusicPick {
 
 /**
  * A chapter anchor follows its mark through every later edit, and resolves to nothing if a
- * trim took that mark out.
+ * trim took that mark out or the chapter was removed. It holds the chapter's id, not its
+ * position: chapters re-sort by time, so a position would hop to another chapter.
  */
 export type SlotAnchor =
   | { kind: "absolute"; atSec: number }
-  | { kind: "chapter"; chapterIndex: number }
+  | { kind: "chapter"; chapterId: string }
   | { kind: "speech-end" }
 
 export interface MusicSlot {
@@ -68,6 +69,20 @@ export interface Marker {
   kind: "mark" | "retake"
 }
 
+/** In take seconds, like flags, so a word keeps its place through every edit. */
+export interface TranscriptWord {
+  text: string
+  startSec: number
+  endSec: number
+  paragraphStart: boolean
+}
+
+export interface TakeTranscript {
+  words: TranscriptWord[]
+  language?: string
+  source: "google-recorder"
+}
+
 /** Immutable, append-only. A take's bytes live in one OPFS file; nothing rewrites them. */
 export interface Take {
   id: string
@@ -76,6 +91,8 @@ export interface Take {
   peaksPath: string
   flags: Marker[]
   label: string
+  /** The word-timed transcript a Google Recorder file carries. A working aid, never published. */
+  transcript?: TakeTranscript
 }
 
 export type ClipSource =
@@ -114,6 +131,7 @@ export interface Track {
 
 /** Held in take time, projected through the EDL to a timeline second at render. */
 export interface Chapter {
+  id: string
   takeId: string
   atTakeSec: number
   title?: string

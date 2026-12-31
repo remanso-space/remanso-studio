@@ -222,12 +222,12 @@ describe("removeTake", () => {
     const withChapters = {
       ...twoTakes(),
       chapters: [
-        { takeId: "t1", atTakeSec: 2 },
-        { takeId: "t2", atTakeSec: 1 },
+        { id: "a", takeId: "t1", atTakeSec: 2 },
+        { id: "b", takeId: "t2", atTakeSec: 1 },
       ],
     }
     const after = removeTake(withChapters, "t1")
-    expect(after.chapters).toEqual([{ takeId: "t2", atTakeSec: 1 }])
+    expect(after.chapters).toEqual([{ id: "b", takeId: "t2", atTakeSec: 1 }])
   })
 
   it("deleting the last take leaves an empty, playable EDL", () => {

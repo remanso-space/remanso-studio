@@ -105,9 +105,9 @@ export const addChapter = (session: Session, chapter: Chapter): Session => ({
   chapters: [...session.chapters, chapter].sort((a, b) => a.atTakeSec - b.atTakeSec),
 })
 
-export const removeChapter = (session: Session, index: number): Session => ({
+export const removeChapter = (session: Session, chapterId: string): Session => ({
   ...session,
-  chapters: session.chapters.filter((_, i) => i !== index),
+  chapters: session.chapters.filter((c) => c.id !== chapterId),
 })
 
 /**

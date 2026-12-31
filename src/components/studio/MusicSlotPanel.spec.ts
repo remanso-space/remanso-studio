@@ -235,6 +235,7 @@ describe("MusicSlotPanel", () => {
   it("offers the start, a speech onset, a chapter and the speech end as anchors", () => {
     const slot = newSlot("intro", "m1")
     const withChapter = addChapter(addSlot(session(), slot), {
+      id: "ch12",
       takeId: "t1",
       atTakeSec: 12,
       title: "Two",

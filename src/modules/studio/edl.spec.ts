@@ -132,7 +132,7 @@ describe("projectChapterToTimeline", () => {
   it("maps a take-relative mark straight through an untrimmed clip", () => {
     const s = addTake(newSession("s", "e"), take("t1", 60), "c1")
 
-    expect(projectChapterToTimeline(s, { takeId: "t1", atTakeSec: 30 })).toBe(30)
+    expect(projectChapterToTimeline(s, { id: "c", takeId: "t1", atTakeSec: 30 })).toBe(30)
   })
 
   it("survives a head trim: the mark shifts with the clip's new placement", () => {
@@ -146,7 +146,7 @@ describe("projectChapterToTimeline", () => {
     }
 
     // A mark at take second 20 is 8s into the kept audio.
-    expect(projectChapterToTimeline(s, { takeId: "t1", atTakeSec: 20 })).toBe(8)
+    expect(projectChapterToTimeline(s, { id: "c", takeId: "t1", atTakeSec: 20 })).toBe(8)
   })
 
   it("returns null when the mark fell in audio that was trimmed out", () => {
@@ -158,7 +158,7 @@ describe("projectChapterToTimeline", () => {
       ),
     }
 
-    expect(projectChapterToTimeline(s, { takeId: "t1", atTakeSec: 5 })).toBeNull()
+    expect(projectChapterToTimeline(s, { id: "c", takeId: "t1", atTakeSec: 5 })).toBeNull()
   })
 
   it("resolves a mark to whichever split clip still contains it", () => {
@@ -173,25 +173,25 @@ describe("projectChapterToTimeline", () => {
     }
 
     // Take second 45 is in the surviving [20,60) clip, now 25s into a timeline from 0.
-    expect(projectChapterToTimeline(s, { takeId: "t1", atTakeSec: 45 })).toBe(25)
+    expect(projectChapterToTimeline(s, { id: "c", takeId: "t1", atTakeSec: 45 })).toBe(25)
     // Take second 5 was in the dropped left clip.
-    expect(projectChapterToTimeline(s, { takeId: "t1", atTakeSec: 5 })).toBeNull()
+    expect(projectChapterToTimeline(s, { id: "c", takeId: "t1", atTakeSec: 5 })).toBeNull()
   })
 })
 
 describe("chapters", () => {
   it("adds chapters kept sorted by take time", () => {
     let s = newSession("s", "e")
-    s = addChapter(s, { takeId: "t1", atTakeSec: 30, title: "Two" })
-    s = addChapter(s, { takeId: "t1", atTakeSec: 10, title: "One" })
+    s = addChapter(s, { id: "ch30", takeId: "t1", atTakeSec: 30, title: "Two" })
+    s = addChapter(s, { id: "ch10", takeId: "t1", atTakeSec: 10, title: "One" })
     expect(s.chapters.map((c) => c.title)).toEqual(["One", "Two"])
   })
 
-  it("removes a chapter by index", () => {
+  it("removes a chapter by id", () => {
     let s = newSession("s", "e")
-    s = addChapter(s, { takeId: "t1", atTakeSec: 10 })
-    s = addChapter(s, { takeId: "t1", atTakeSec: 20 })
-    s = removeChapter(s, 0)
+    s = addChapter(s, { id: "ch10", takeId: "t1", atTakeSec: 10 })
+    s = addChapter(s, { id: "ch20", takeId: "t1", atTakeSec: 20 })
+    s = removeChapter(s, "ch10")
     expect(s.chapters.map((c) => c.atTakeSec)).toEqual([20])
   })
 })

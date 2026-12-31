@@ -22,6 +22,7 @@ import {
   removeChapter,
   speechDurationSec,
 } from "../../modules/studio/edl"
+import { newChapterId } from "../../modules/studio/chapterId"
 import type { Session, Take } from "../../modules/studio/edl.types"
 import { SESSION_SAMPLE_RATE } from "../../modules/studio/edl.types"
 import { formatDuration } from "../../utils/formatDuration"
@@ -267,12 +268,21 @@ const solo = (take: Take) => emit("edit", soloTake(props.session, take.id))
 const dropChapter = () => {
   const take = selectedTake.value
   if (!take) return
-  emit("edit", addChapter(props.session, { takeId: take.id, atTakeSec: playheadSec.value }))
+  emit(
+    "edit",
+    addChapter(props.session, {
+      id: newChapterId(),
+      takeId: take.id,
+      atTakeSec: playheadSec.value,
+    }),
+  )
 }
 
 const chapters = computed(() =>
   props.session.chapters.map((c, i) => ({
+    id: c.id,
     index: i,
+    title: c.title,
     atTimelineSec: projectChapterToTimeline(props.session, c),
   })),
 )
@@ -486,12 +496,13 @@ const lufsLabel = (takeId: string): string => {
           Drop chapter (C)
         </button>
         <ul v-if="chapters.length" class="chapter-list">
-          <li v-for="ch in chapters" :key="ch.index" class="chapter">
+          <li v-for="ch in chapters" :key="ch.id" class="chapter">
             <span class="mono">
               §{{ ch.index + 1 }} ·
               {{ ch.atTimelineSec === null ? "cut" : (formatDuration(ch.atTimelineSec) ?? "0:00") }}
             </span>
-            <button class="btn tiny danger" @click="emit('edit', removeChapter(session, ch.index))">
+            <span v-if="ch.title" class="chapter-title">{{ ch.title }}</span>
+            <button class="btn tiny danger" @click="emit('edit', removeChapter(session, ch.id))">
               Remove
             </button>
           </li>
@@ -652,6 +663,14 @@ const lufsLabel = (takeId: string): string => {
   padding: 0.25rem 0;
   font-size: 0.78rem;
   color: var(--hw-ink-soft);
+}
+.chapter-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--hw-ink);
 }
 .keys {
   margin: 0.9rem 0 0;
