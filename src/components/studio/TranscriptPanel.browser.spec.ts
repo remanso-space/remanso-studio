@@ -129,4 +129,57 @@ describe("TranscriptPanel", () => {
     expect(overflowing(panel)).toEqual([])
     expect(undersizedTargets(panel)).toEqual([])
   })
+
+  describe("following playback", () => {
+    const long: TranscriptWord[] = Array.from({ length: 600 }, (_, i) =>
+      word(`mot${i}`, i * 0.5, i * 0.5 + 0.45, i % 40 === 0),
+    )
+    const longTake: Take = {
+      ...take,
+      durationSec: 400,
+      transcript: { ...take.transcript!, words: long },
+    }
+    const mountLong = (playheadSec: number) => {
+      asPhoneColumn()
+      return render(TranscriptPanel, {
+        props: {
+          session: addTake(newSession("s", "e"), longTake, "c1"),
+          take: longTake,
+          playheadSec,
+        },
+      })
+    }
+    const pageEl = () => document.querySelector<HTMLElement>('[data-test="transcript"]')!
+    const inView = (i: number) => {
+      const box = wordEl(i).getBoundingClientRect()
+      const pageBox = pageEl().getBoundingClientRect()
+      return box.top >= pageBox.top && box.bottom <= pageBox.bottom
+    }
+
+    it("scrolls the playing word into view", async () => {
+      const r = mountLong(0)
+      await r.rerender({ playheadSec: 250 })
+      await expect.poll(() => inView(500)).toBe(true)
+    })
+
+    it("stops following once the author scrolls by hand, until asked again", async () => {
+      const r = mountLong(0)
+      pageEl().dispatchEvent(new WheelEvent("wheel", { deltaY: 40 }))
+      await r.rerender({ playheadSec: 250 })
+      await expect.element(page.getByRole("button", { name: "Follow playback" })).toBeVisible()
+      expect(pageEl().scrollTop).toBe(0)
+
+      await page.getByRole("button", { name: "Follow playback" }).click()
+      await expect.poll(() => inView(500)).toBe(true)
+    })
+
+    it("holds still while words are selected", async () => {
+      const r = mountLong(0)
+      selectWords(2, 3)
+      await expect.element(page.getByRole("button", { name: /Cut/ })).toBeVisible()
+      await r.rerender({ playheadSec: 250 })
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(pageEl().scrollTop).toBe(0)
+    })
+  })
 })

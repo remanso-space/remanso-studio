@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { newChapterId } from "../../modules/studio/chapterId"
 import { keptRangesForTake, rejectTakeRange } from "../../modules/studio/derush"
@@ -127,14 +127,52 @@ const chapterHere = () => {
   clearSelection()
 }
 
+/**
+ * The page keeps the playing word in view, unless the author is selecting or has scrolled
+ * away to read ahead; then it waits until they ask to follow again.
+ */
+const following = ref(true)
+
+const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+
+const keepInView = (index: number) => {
+  const page = root.value
+  const el = page?.querySelector<HTMLElement>(`[data-word="${index}"]`)
+  if (!page || !el) return
+  const pageBox = page.getBoundingClientRect()
+  const box = el.getBoundingClientRect()
+  // Only once the word nears an edge, so the text does not crawl under the reader's eye.
+  const margin = pageBox.height * 0.2
+  if (box.top >= pageBox.top + margin && box.bottom <= pageBox.bottom - margin) return
+  const top = page.scrollTop + (box.top - pageBox.top) - pageBox.height / 3
+  page.scrollTo({ top: Math.max(0, top), behavior: reducedMotion() ? "auto" : "smooth" })
+}
+
+watch(currentIndex, async (index) => {
+  if (index < 0 || !following.value || picked.value) return
+  await nextTick()
+  keepInView(index)
+})
+
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"])
+
+const detach = () => (following.value = false)
+
+const follow = () => {
+  following.value = true
+  if (currentIndex.value >= 0) keepInView(currentIndex.value)
+}
+
 const onWordClick = (index: number) => {
   const selection = document.getSelection()
   if (selection && !selection.isCollapsed) return
+  following.value = true
   emit("seek", words.value[index].startSec)
 }
 
 // Scoped to the panel: the window-level derush keys still own X and C everywhere else.
 const onKeydown = (event: KeyboardEvent) => {
+  if (SCROLL_KEYS.has(event.key) && event.target === root.value) detach()
   if (!picked.value || event.metaKey || event.ctrlKey || event.altKey) return
   const key = event.key.toLowerCase()
   if (key === "x") cutPicked()
@@ -156,6 +194,15 @@ defineExpose({ readSelection })
     <div class="head">
       <p class="hw-label">§ — transcript</p>
       <p class="hint mono">tap a word to hear it · select words to cut them or open a chapter</p>
+      <button
+        v-if="!following"
+        class="btn tiny"
+        data-test="follow"
+        title="Scroll with the playing word again"
+        @click="follow"
+      >
+        Follow playback
+      </button>
     </div>
 
     <div
@@ -165,6 +212,8 @@ defineExpose({ readSelection })
       data-test="transcript"
       :lang="take.transcript?.language"
       @keydown="onKeydown"
+      @wheel.passive="detach"
+      @touchmove.passive="detach"
     >
       <p v-for="(paragraph, p) in paragraphs" :key="p" class="para">
         <template v-for="i in paragraph.indices" :key="i">
@@ -328,6 +377,10 @@ defineExpose({ readSelection })
 .btn:hover {
   color: var(--hw-pink-deep);
   border-color: var(--hw-pink);
+}
+.btn.tiny {
+  padding: 0.2rem 0.45rem;
+  font-size: 0.7rem;
 }
 .btn.danger:hover {
   color: #c0392b;
