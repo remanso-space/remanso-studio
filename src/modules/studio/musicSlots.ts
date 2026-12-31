@@ -43,8 +43,8 @@ export const SLOT_DEFAULTS: Record<SlotKind, SlotDefaults> = {
 }
 
 /**
- * A break hangs off the first chapter that exists when it is created; with none yet, its
- * empty chapter id resolves to nothing until the author picks one.
+ * A break anchors to the first chapter that exists when it is created. With no chapter yet,
+ * its chapter id is empty and resolves to nothing until the author picks one.
  */
 export const newSlot = (kind: SlotKind, id: string, session?: Session): MusicSlot => {
   const defaults = SLOT_DEFAULTS[kind]

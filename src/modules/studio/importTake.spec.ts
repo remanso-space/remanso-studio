@@ -62,7 +62,7 @@ describe("readTranscriptOf", () => {
     expect(transcript?.source).toBe("google-recorder")
   })
 
-  it("leaves files without the track, or outside the MP4 family, alone", async () => {
+  it("returns null for files without the track or outside the MP4 family", async () => {
     expect(await readTranscriptOf(new Blob([new Uint8Array(64)]), "m4a")).toBeNull()
     expect(await readTranscriptOf(recorderFile(), "mp3")).toBeNull()
   })

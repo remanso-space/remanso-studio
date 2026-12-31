@@ -5,7 +5,7 @@ export const LONG_GAP_SEC = 2
 export const CHAPTER_TITLE_MAX = 80
 
 export interface TranscriptParagraph {
-  /** Index of each word in the transcript's flat word list, so selections stay flat too. */
+  /** Indices into the flat word list, not positions within the paragraph. */
   indices: number[]
 }
 
@@ -45,7 +45,6 @@ export const wordIndexAt = (words: TranscriptWord[], sec: number): number => {
 }
 
 export interface TranscriptGap {
-  /** The gap sits between this word and the next. */
   afterIndex: number
   lengthSec: number
 }
@@ -87,6 +86,6 @@ export const selectionTitle = (
   return `${text.slice(0, max - 1).trimEnd()}…`
 }
 
-/** The first word at or after a chapter mark, where its heading is drawn. -1 past the end. */
+/** The first word still playing at a chapter mark, where its heading is drawn. -1 when none is. */
 export const wordIndexFrom = (words: TranscriptWord[], atTakeSec: number): number =>
   words.findIndex((w) => w.endSec > atTakeSec)

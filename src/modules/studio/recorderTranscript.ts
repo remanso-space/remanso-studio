@@ -1,12 +1,12 @@
 import type { TakeTranscript, TranscriptWord } from "./edl.types"
 
-// Google Recorder embeds its transcript in an .m4a as a timed-metadata track
-// (sample entry `mett`, mime `application/transcription_2`). Each sample is a 4-byte big-endian length followed by
-// a protobuf message: repeated field 1 = word, field 3 = language tag.
+// Google Recorder keeps its transcript in an .m4a as a timed-metadata track: sample entry `mett`,
+// mime `application/transcription_2`. Each sample is a 4-byte big-endian length, then a protobuf
+// message. Field 1 repeats once per word; field 3 is the language tag.
 
 interface Box {
   type: string
-  start: number // payload start
+  start: number
   end: number
 }
 
@@ -45,12 +45,12 @@ function must(box: Box | undefined): Box {
 
 function isTranscriptTrack(view: DataView, stbl: Box): boolean {
   const stsd = must(child(view, stbl, "stsd"))
-  // Full box header (4) + entry count (4), then sample entries as boxes.
+  // Skip the full-box header (4) and the entry count (4); sample entries follow as boxes.
   for (const entry of boxes(view, stsd.start + 8, stsd.end)) {
     if (entry.type !== "mett") continue
-    // After 6 reserved bytes + data reference index: content_encoding and
-    // mime_format, null-terminated. Recorder also writes audio_tags and
-    // waveform mett tracks; only the transcription one holds words.
+    // After 6 reserved bytes and the data reference index come content_encoding and
+    // mime_format, null-terminated. Recorder also writes audio_tags and waveform mett
+    // tracks; only the transcription one has words.
     const fields = new TextDecoder()
       .decode(new Uint8Array(view.buffer, entry.start + 8, entry.end - entry.start - 8))
       .split("\0")

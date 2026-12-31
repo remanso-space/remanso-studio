@@ -16,8 +16,8 @@ import {
 } from "../../modules/studio/transcriptView"
 import { formatDuration } from "../../utils/formatDuration"
 
-// Edits leave as `edit` like every other derush control, so they land in the one undo history
-// and the waveform shows the same cut the words do.
+// Edits leave as `edit`, like the other derush controls, so they share one undo history and
+// the waveform shows the same cuts as the words.
 
 const props = defineProps<{
   session: Session
@@ -65,7 +65,7 @@ const wordIndexOf = (node: Node | null): number | null => {
 }
 
 /**
- * The native selection drives this, so long-press handles work on a phone. A selection that
+ * Driven by the native selection, so long-press handles work on a phone. A selection that
  * starts or ends between words still picks the words it touches.
  */
 const readSelection = () => {
@@ -128,8 +128,8 @@ const chapterHere = () => {
 }
 
 /**
- * The page keeps the playing word in view, unless the author is selecting or has scrolled
- * away to read ahead; then it waits until they ask to follow again.
+ * Keeps the playing word in view. Scrolling by hand turns this off until Follow playback is
+ * pressed or a word is clicked. A selection pauses it without turning it off.
  */
 const following = ref(true)
 
@@ -141,7 +141,7 @@ const keepInView = (index: number) => {
   if (!page || !el) return
   const pageBox = page.getBoundingClientRect()
   const box = el.getBoundingClientRect()
-  // Only once the word nears an edge, so the text does not crawl under the reader's eye.
+  // Scroll only when the word nears an edge, so the text does not move under the reader's eye.
   const margin = pageBox.height * 0.2
   if (box.top >= pageBox.top + margin && box.bottom <= pageBox.bottom - margin) return
   const top = page.scrollTop + (box.top - pageBox.top) - pageBox.height / 3
@@ -170,7 +170,7 @@ const onWordClick = (index: number) => {
   emit("seek", words.value[index].startSec)
 }
 
-// Scoped to the panel: the window-level derush keys still own X and C everywhere else.
+// Scoped to the panel. Elsewhere, the window-level derush keys still own X and C.
 const onKeydown = (event: KeyboardEvent) => {
   if (SCROLL_KEYS.has(event.key) && event.target === root.value) detach()
   if (!picked.value || event.metaKey || event.ctrlKey || event.altKey) return
@@ -239,7 +239,7 @@ defineExpose({ readSelection })
         <button
           class="btn danger"
           data-test="cut-words"
-          title="X — cut these words"
+          title="Cut these words (X)"
           @click="cutPicked"
         >
           Cut (X)
@@ -247,7 +247,7 @@ defineExpose({ readSelection })
         <button
           class="btn"
           data-test="chapter-here"
-          title="C — open a chapter here"
+          title="Open a chapter here (C)"
           @click="chapterHere"
         >
           Chapter here (C)

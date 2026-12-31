@@ -1,5 +1,3 @@
-// Builds synthetic Google Recorder-like .m4a bytes for tests.
-
 export interface FixtureWord {
   text: string
   display?: string
@@ -68,7 +66,7 @@ export function encodeSample(sample: FixtureSample): Uint8Array {
     const parts = [lenField(1, enc.encode(w.text))]
     if (w.display !== undefined) parts.push(lenField(2, enc.encode(w.display)))
     parts.push(varintField(3, w.startMs), varintField(4, w.endMs))
-    // Unknown fields the reader must skip: field 7 (varint), field 9 (fixed64).
+    // Fields the reader must skip: 7 (varint) and 9 (fixed64).
     parts.push(varintField(7, 1), concat([varint((9 << 3) | 1), new Uint8Array(8)]))
     return lenField(1, concat(parts))
   })
@@ -79,8 +77,8 @@ export function encodeSample(sample: FixtureSample): Uint8Array {
 }
 
 function stsdEntry(format: string, mime?: string): Uint8Array {
-  // 6 reserved bytes + data reference index, then format-specific fields.
-  // `mett` carries content_encoding and mime_format as null-terminated strings.
+  // Six reserved bytes and the data reference index come first, then format-specific fields.
+  // `mett` stores content_encoding and mime_format as null-terminated strings.
   const payload = mime ? enc.encode(`${mime}\0${mime}\0`) : new Uint8Array(8)
   return box(format, new Uint8Array(6), Uint8Array.of(0, 1), payload)
 }
@@ -95,7 +93,7 @@ function trak(
 ): Uint8Array {
   const stsd = fullBox("stsd", u32(1), stsdEntry(format, mime))
   const stsz = fullBox("stsz", u32(0), u32(sizes.length), ...sizes.map(u32))
-  // One sample per chunk so each sample has its own offset.
+  // One sample per chunk, so each sample gets its own offset.
   const stsc = fullBox("stsc", u32(1), u32(1), u32(1), u32(1))
   const chunkOffsets = co64
     ? fullBox("co64", u32(offsets.length), ...offsets.map(u64))
@@ -141,7 +139,7 @@ export function buildM4a(
     }
     return box("moov", ...traks)
   }
-  // mdat follows moov; moov size doesn't depend on offset values.
+  // mdat follows moov. The moov size does not depend on offsets, so it can be measured first.
   const moovSize = build(0).length
   const moov = build(ftyp.length + moovSize)
   const mdat = box("mdat", audio, ...(decoy ?? []), ...samples)

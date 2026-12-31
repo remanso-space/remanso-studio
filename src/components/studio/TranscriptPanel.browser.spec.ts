@@ -43,7 +43,6 @@ const mountPanel = (s: Session = session(), playheadSec = 0) => {
 
 const wordEl = (i: number) => document.querySelector<HTMLElement>(`[data-word="${i}"]`)!
 
-/** What a drag or a long-press leaves behind: a native selection across whole words. */
 const selectWords = (first: number, last: number) => {
   const range = document.createRange()
   range.setStart(wordEl(first).firstChild!, 0)

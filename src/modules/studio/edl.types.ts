@@ -36,8 +36,8 @@ export interface MusicPick {
 
 /**
  * A chapter anchor follows its mark through every later edit, and resolves to nothing if a
- * trim took that mark out or the chapter was removed. It holds the chapter's id, not its
- * position: chapters re-sort by time, so a position would hop to another chapter.
+ * trim takes that mark out or the chapter is removed. It holds the chapter id, not a position:
+ * chapters re-sort by time, and a position would land on another chapter.
  */
 export type SlotAnchor =
   | { kind: "absolute"; atSec: number }
@@ -69,7 +69,7 @@ export interface Marker {
   kind: "mark" | "retake"
 }
 
-/** In take seconds, like flags, so a word keeps its place through every edit. */
+/** Times are in take seconds, like flags, so a word stays put through every edit. */
 export interface TranscriptWord {
   text: string
   startSec: number
@@ -91,7 +91,7 @@ export interface Take {
   peaksPath: string
   flags: Marker[]
   label: string
-  /** The word-timed transcript a Google Recorder file carries. A working aid, never published. */
+  /** Word timings from a Google Recorder file. A working aid for derushing, never published. */
   transcript?: TakeTranscript
 }
 

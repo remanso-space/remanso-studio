@@ -140,7 +140,7 @@ describe("resolveAnchorSec", () => {
     expect(resolveAnchorSec(removeChapter(s, "a"), s.musicSlots[0])).toBeNull()
   })
 
-  it("hangs a new break off the first chapter, or off nothing when there is none", () => {
+  it("anchors a new break to the first chapter, or to no chapter when there is none", () => {
     expect(newSlot("break", "m9").anchor).toEqual({ kind: "chapter", chapterId: "" })
     const { session } = withSlot("intro", 30)
     const s = addChapter(session, { id: "a", takeId: "t1", atTakeSec: 20 })
