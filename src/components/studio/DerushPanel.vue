@@ -27,6 +27,7 @@ import type { Session, Take } from "../../modules/studio/edl.types"
 import { SESSION_SAMPLE_RATE } from "../../modules/studio/edl.types"
 import { formatDuration } from "../../utils/formatDuration"
 import TakeWaveform from "./TakeWaveform.vue"
+import TranscriptPanel from "./TranscriptPanel.vue"
 
 // Every edit goes through the pure functions in derush.ts and leaves as an `edit` event, so
 // this component holds no editing logic and the parent's undo stack only snapshots what it
@@ -436,6 +437,15 @@ const lufsLabel = (takeId: string): string => {
         <button class="btn" title="[ — previous flag" @click="jumpFlag(-1)">[</button>
         <button class="btn" title="] — next flag" @click="jumpFlag(1)">]</button>
       </div>
+
+      <TranscriptPanel
+        v-if="selectedTake.transcript?.words.length"
+        :session="session"
+        :take="selectedTake"
+        :playhead-sec="playheadSec"
+        @edit="emit('edit', $event)"
+        @seek="seek"
+      />
 
       <div class="region">
         <button class="btn" title="I — set in at the playhead" @click="setIn">Set in (I)</button>

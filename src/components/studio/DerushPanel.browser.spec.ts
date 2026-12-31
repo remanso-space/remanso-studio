@@ -58,4 +58,28 @@ describe("DerushPanel on a phone", () => {
 
     expect(undersizedTargets(document.querySelector(".derush")!)).toEqual([])
   })
+
+  it("shows no transcript for a take without one", async () => {
+    mountPanel()
+    await expect.element(page.getByText("§ — derush")).toBeVisible()
+    expect(document.querySelector(".transcript")).toBeNull()
+  })
+
+  it("shows the transcript of a Recorder take and keeps it inside the viewport", async () => {
+    const withTranscript: Take = {
+      ...take,
+      transcript: {
+        source: "google-recorder",
+        words: [
+          { text: "Bonjour", startSec: 1, endSec: 1.5, paragraphStart: true },
+          { text: "à", startSec: 1.5, endSec: 1.7, paragraphStart: false },
+          { text: "tous", startSec: 1.7, endSec: 2.1, paragraphStart: false },
+        ],
+      },
+    }
+    mountPanel(addTake(newSession("s", "Episode"), withTranscript, "c1"))
+    await expect.element(page.getByText("Bonjour")).toBeVisible()
+    expect(overflowing(document.querySelector(".derush")!)).toEqual([])
+    expect(undersizedTargets(document.querySelector(".derush")!)).toEqual([])
+  })
 })
