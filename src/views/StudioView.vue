@@ -22,7 +22,7 @@ import {
 } from "../modules/studio/analyzeTake"
 import { removeTake as removeTakeFromEdl } from "../modules/studio/derush"
 import { addTake, newSession } from "../modules/studio/edl"
-import { IMPORT_ACCEPT, importTake } from "../modules/studio/importTake"
+import { fitTranscriptToDuration, IMPORT_ACCEPT, importTake } from "../modules/studio/importTake"
 import { programmeDurationSec } from "../modules/studio/musicSlots"
 import type { Session, Take } from "../modules/studio/edl.types"
 import { SESSION_SAMPLE_RATE } from "../modules/studio/edl.types"
@@ -245,7 +245,15 @@ const bankTake = async (take: Take, analyzed: AnalyzedTake) => {
   analyses.value = { ...analyses.value, [take.id]: analysis }
 
   const peaksPath = await writePeaks(take.id, analysis.peaks).catch(() => "")
-  recordTake(addTake(session.value, { ...take, durationSec, peaksPath }, `${take.id}:0`))
+  const { transcript, ...rest } = take
+  const fitted = transcript && fitTranscriptToDuration(transcript, durationSec)
+  const banked: Take = {
+    ...rest,
+    durationSec,
+    peaksPath,
+    ...(fitted ? { transcript: fitted } : {}),
+  }
+  recordTake(addTake(session.value, banked, `${take.id}:0`))
   selectedTakeId.value = take.id
 }
 

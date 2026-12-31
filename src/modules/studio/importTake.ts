@@ -1,5 +1,6 @@
-import type { Take } from "./edl.types"
+import type { Take, TakeTranscript } from "./edl.types"
 import { writeTakeFile } from "./opfsTakes"
+import { readRecorderTranscript } from "./recorderTranscript"
 
 // An imported file is a take like any other from here on. The import does not transcode: the
 // take is an intermediate the render re-encodes to Opus anyway.
@@ -64,6 +65,35 @@ export const takeExtensionFor = (file: File): string | null => {
   return EXTENSION_BY_TYPE[file.type.toLowerCase()] ?? null
 }
 
+/** Only an MP4-family file can carry the timed-metadata track Google Recorder writes. */
+const MP4_EXTENSIONS = new Set(["m4a", "m4b", "mp4"])
+
+export const readTranscriptOf = async (
+  file: Blob,
+  extension: string,
+): Promise<TakeTranscript | null> => {
+  if (!MP4_EXTENSIONS.has(extension)) return null
+  try {
+    return readRecorderTranscript(await file.arrayBuffer())
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The decoded sample count is the take's real length; words the transcript places past it
+ * would point at audio that does not exist.
+ */
+export const fitTranscriptToDuration = (
+  transcript: TakeTranscript,
+  durationSec: number,
+): TakeTranscript | undefined => {
+  const words = transcript.words
+    .filter((w) => w.startSec < durationSec)
+    .map((w) => (w.endSec > durationSec ? { ...w, endSec: durationSec } : w))
+  return words.length ? { ...transcript, words } : undefined
+}
+
 export type ImportResult = { ok: true; take: Take } | { ok: false; error: string }
 
 /**
@@ -82,10 +112,9 @@ export const importTake = async (file: File, id: string): Promise<ImportResult> 
 
   try {
     const opfsPath = await writeTakeFile(id, file, extension)
-    return {
-      ok: true,
-      take: { id, opfsPath, durationSec: 0, peaksPath: "", flags: [], label: file.name },
-    }
+    const transcript = await readTranscriptOf(file, extension)
+    const take: Take = { id, opfsPath, durationSec: 0, peaksPath: "", flags: [], label: file.name }
+    return { ok: true, take: transcript ? { ...take, transcript } : take }
   } catch (err) {
     const reason = err instanceof Error ? err.message : "storage error"
     return { ok: false, error: `“${file.name}” could not be stored (${reason}).` }
