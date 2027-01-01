@@ -19,7 +19,7 @@ recordings, which it does not do today.
 
 |                          |                                                                                  |
 | ------------------------ | -------------------------------------------------------------------------------- |
-| Live                     | https://remanso.at (www 301s to apex)                                            |
+| Live                     | https://studio.remanso.space (remanso.at and www.remanso.at 301 to it)           |
 | Gitea                    | https://git.apoena.dev/remanso-space/remanso-studio                                  |
 | GitHub mirror            | https://github.com/remanso-space/remanso-studio                                      |
 | Coolify app              | `pdwaatkwhp1fqthcmq2crrv3`                                                       |
@@ -151,8 +151,8 @@ The route list in `src/App.vue` is `/studio` and `/listen` only. Do not reintrod
   `space.remanso.recording` and hands over a markdown link; that is the whole contract.
 - **Sessions cannot be shared with remanso.space.** Different origin, different `client_id`,
   DPoP keys bound to a non-extractable `CryptoKey`. Two sign-ins is the design, not a bug to fix.
-- `redirect_uris` is apex-only on purpose. `www.remanso.at` is a different origin, which is why
-  nginx 301s it.
+- `redirect_uris` lists studio.remanso.space only, on purpose. remanso.at and www.remanso.at are
+  other origins, which is why nginx 301s them, until remanso.at lapses on 2027-05-25 (not renewed).
 - No RSS. If it ever returns, the blob proxy must be off-box: everything in this ecosystem shares
   `51.77.135.129`, and podcast bursts would starve the firehose listener.
 

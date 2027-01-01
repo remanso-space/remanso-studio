@@ -13,7 +13,7 @@ describe("stripCallbackParams", () => {
     const { router, replace } = fakeRouter()
 
     await stripCallbackParams(router)(
-      new URL("https://remanso.at/?code=abc&state=xyz&iss=https%3A%2F%2Fbsky.social"),
+      new URL("https://studio.remanso.space/?code=abc&state=xyz&iss=https%3A%2F%2Fbsky.social"),
     )
 
     expect(replace).toHaveBeenCalledWith({ path: "/", query: {} })
@@ -22,7 +22,7 @@ describe("stripCallbackParams", () => {
   it("keeps the app's own params and the path", async () => {
     const { router, replace } = fakeRouter()
 
-    await stripCallbackParams(router)(new URL("https://remanso.at/listen?code=abc&all=1"))
+    await stripCallbackParams(router)(new URL("https://studio.remanso.space/listen?code=abc&all=1"))
 
     expect(replace).toHaveBeenCalledWith({ path: "/listen", query: { all: "1" } })
   })
@@ -30,7 +30,7 @@ describe("stripCallbackParams", () => {
   it("rewrites even when there is nothing to strip, so the caller stays simple", async () => {
     const { router, replace } = fakeRouter()
 
-    await stripCallbackParams(router)(new URL("https://remanso.at/studio"))
+    await stripCallbackParams(router)(new URL("https://studio.remanso.space/studio"))
 
     expect(replace).toHaveBeenCalledWith({ path: "/studio", query: {} })
   })

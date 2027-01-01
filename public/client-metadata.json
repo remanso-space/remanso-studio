@@ -1,8 +1,8 @@
 {
-  "client_id": "https://remanso.at/client-metadata.json",
+  "client_id": "https://studio.remanso.space/client-metadata.json",
   "client_name": "Remanso Studio",
-  "client_uri": "https://remanso.at",
-  "redirect_uris": ["https://remanso.at/"],
+  "client_uri": "https://studio.remanso.space",
+  "redirect_uris": ["https://studio.remanso.space/"],
   "scope": "atproto transition:generic",
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],

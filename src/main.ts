@@ -10,10 +10,10 @@ createApp(App)
   .use(router)
   .use(
     atprotoLoginPlugin({
-      // `client_id` *is* the client-metadata URL, so https://remanso.at/client-metadata.json
+      // `client_id` *is* the client-metadata URL, so https://studio.remanso.space/client-metadata.json
       // is a distinct OAuth client from remanso.space's: separate consent, refresh token and
       // DPoP keypair, and no session shared across the two origins. Two sign-ins is the design.
-      clientId: "https://remanso.at/client-metadata.json",
+      clientId: "https://studio.remanso.space/client-metadata.json",
       // The library's own `import.meta.env` was frozen when it was built, so the dev flag has
       // to come from ours. In dev it builds a loopback client id from the origin instead.
       dev: import.meta.env.DEV,

@@ -3,7 +3,7 @@
 **Remanso Studio** — an ode to expression and to what you keep in your PDS.
 
 **v1.0** — capture, derush, post-production, music slots, publish, and both `/listen` scopes are
-all live. Deployed at https://remanso.at
+all live. Deployed at https://studio.remanso.space (remanso.at and www.remanso.at 301 to it).
 
 Sibling to [remanso.space](https://remanso.space), which is the writing tool. This is the other half
 of the pair: what happens to a note once it is public.
